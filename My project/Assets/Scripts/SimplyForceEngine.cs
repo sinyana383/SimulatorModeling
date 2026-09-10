@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class SimplyForceEngine : MonoBehaviour
@@ -30,4 +31,33 @@ public class SimplyForceEngine : MonoBehaviour
         _netForce += force;
         _visualizer.AddForce(force, color, name);
     }
+
+    private void FixedUpdate() // 50 раз в сек независимо от fps
+    {
+        _netForce = Vector3.zero;
+        _visualizer.Forces.Clear();
+
+        if (_useGravity)
+        {
+            Vector3 gravity = Vector3.down * (9.81f * _mass);
+            ApplyForce(gravity, Color.green, "Gravity");
+        }
+        
+        //сопротивление воздуха Fd=-k*|v|*|v|
+        if (_velocity.magnitude > 0.01f)
+        {
+            Vector3 drag =-_velocity.normalized * 
+                          (_dragCoefficient * _velocity.sqrMagnitude); // квадратичная зависимость
+            
+            ApplyForce(drag, Color.red, "Drag");
+        }
+        
+        ApplyForce(_windForce, Color.blue, "Wind");
+        ApplyForce(_magnetForce, Color.yellow, "Magnet");
+
+        Vector3 acceleration = _netForce / _mass;   //второй закон Ньютона
+        
+        _visualizer.AddForce(_netForce, Color.cyan, "NetForce");
+    }
+    private void MethodIntegration(Vector3 acceleration){}
 }
