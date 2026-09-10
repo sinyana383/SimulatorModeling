@@ -24,7 +24,10 @@ public class SimplyForceEngine : MonoBehaviour
     private void Start()
     {
         _visualizer = GetComponent<ForceVisualizer>();
-        _previousPosition = transform.position;
+        float dt = Time.fixedDeltaTime;
+
+        _previousPosition =
+            transform.position - _velocity * dt;
     }
 
     private void ApplyForce(Vector3 force, Color color, string name)
@@ -73,11 +76,20 @@ public class SimplyForceEngine : MonoBehaviour
                 transform.position += _velocity * Time.fixedDeltaTime;
                 break;
             case IntegrationMethod.Verlet:
-                Vector3 newPos = 2 * transform.position - _previousPosition
-                + acceleration * (Time.fixedDeltaTime * Time.fixedDeltaTime);
-                _previousPosition = transform.position;
-                transform.position = newPos;
-                _velocity = (transform.position - _previousPosition) / Time.fixedDeltaTime;
+                float dt = Time.fixedDeltaTime;
+
+                Vector3 currentPosition = transform.position;
+
+                Vector3 newPosition =
+                    2f * currentPosition
+                    - _previousPosition
+                    + acceleration * dt * dt;
+
+                _velocity = (newPosition - currentPosition) / dt;
+
+                _previousPosition = currentPosition;
+                transform.position = newPosition;
+                
                 break;
         }
     }
