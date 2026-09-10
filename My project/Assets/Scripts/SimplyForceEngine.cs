@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 
+[RequireComponent (typeof(ForceVisualizer))]
 public class SimplyForceEngine : MonoBehaviour
 {
     [Header("Физические параметры")] [SerializeField]
@@ -56,8 +57,28 @@ public class SimplyForceEngine : MonoBehaviour
         ApplyForce(_magnetForce, Color.yellow, "Magnet");
 
         Vector3 acceleration = _netForce / _mass;   //второй закон Ньютона
+        MethodIntegration(acceleration);
         
         _visualizer.AddForce(_netForce, Color.cyan, "NetForce");
     }
-    private void MethodIntegration(Vector3 acceleration){}
+    
+    // m*(d^x/dt^2) = F(x,v,t)
+    // Верле и Эйлер методы интегрирования
+    private void MethodIntegration(Vector3 acceleration)
+    {
+        switch (Method)
+        {
+            case IntegrationMethod.Euler:
+                _velocity += acceleration * Time.fixedDeltaTime;  // с помощью fixedDeltaTime мы находим первообразную??
+                transform.position += _velocity * Time.fixedDeltaTime;
+                break;
+            case IntegrationMethod.Verlet:
+                Vector3 newPos = 2 * transform.position - _previousPosition
+                + acceleration * (Time.fixedDeltaTime * Time.fixedDeltaTime);
+                _previousPosition = transform.position;
+                transform.position = newPos;
+                _velocity = (transform.position - _previousPosition) / Time.fixedDeltaTime;
+                break;
+        }
+    }
 }
