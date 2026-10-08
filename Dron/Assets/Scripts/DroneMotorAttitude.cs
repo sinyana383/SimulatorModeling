@@ -21,15 +21,15 @@ public class DroneMotorAttitude : MonoBehaviour
         if (keyboard == null) return;
         
         float pitch = (keyboard.wKey.isPressed ? 1f : 0f)
-            - (keyboard.sKey.isPressed ? -1f : 0f);
+            - (keyboard.sKey.isPressed ? 1f : 0f);
         float roll = (keyboard.aKey.isPressed ? 1f : 0f)
-            - (keyboard.dKey.isPressed ? -1f : 0f);
+            - (keyboard.dKey.isPressed ? 1f : 0f);
         float yaw = (keyboard.eKey.isPressed ? 1f : 0f)
-            - (keyboard.qKey.isPressed ? -1f : 0f);
+            - (keyboard.qKey.isPressed ? 1f : 0f);
         
         mixer.AddAngularAcceleration((new Vector3(
             pitch * pitchAcceleration,
             yaw * yawAcceleration,
-            roll * rollAcceleration)) * pitchAcceleration);
+            roll * rollAcceleration)));
     }
 }

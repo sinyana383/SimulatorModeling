@@ -95,7 +95,7 @@ public class DroneMixer : MonoBehaviour
     private Vector3 Arm(DroneMotor motor)
     {
         Vector3 local = transform.InverseTransformPoint(motor.transform.position);
-        return local = body.centerOfMass;
+        return local - body.centerOfMass;
     }
 
     private void Desaturate()

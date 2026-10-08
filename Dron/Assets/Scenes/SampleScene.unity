@@ -131,8 +131,9 @@ GameObject:
   - component: {fileID: 145224594}
   - component: {fileID: 145224593}
   - component: {fileID: 145224592}
+  - component: {fileID: 145224596}
   m_Layer: 0
-  m_Name: Cube (3)
+  m_Name: Motor3
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -225,12 +226,30 @@ Transform:
   m_GameObject: {fileID: 145224591}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0.8, y: 0, z: 0}
+  m_LocalPosition: {x: -0.4, y: 0.16, z: 0.4}
   m_LocalScale: {x: 0.5, y: 0.1, z: 0.5}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 585956523}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &145224596
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 145224591}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec7a31177886bde40b5b32ecfea5c52b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DroneMotor
+  maxThrust: 6
+  spinsClockwise: 0
+  torqueCoefficient: 0.05
+  responseTime: 0.05
+  propellerVisual: {fileID: 145224595}
+  visualDegreesPerNewton: 600
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -507,8 +526,9 @@ GameObject:
   - component: {fileID: 433543170}
   - component: {fileID: 433543169}
   - component: {fileID: 433543168}
+  - component: {fileID: 433543172}
   m_Layer: 0
-  m_Name: Cube (1)
+  m_Name: Motor 1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -601,12 +621,30 @@ Transform:
   m_GameObject: {fileID: 433543167}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -0.8}
+  m_LocalPosition: {x: 0.4, y: 0.16, z: 0.4}
   m_LocalScale: {x: 0.5, y: 0.1, z: 0.5}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 585956523}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &433543172
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 433543167}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec7a31177886bde40b5b32ecfea5c52b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DroneMotor
+  maxThrust: 6
+  spinsClockwise: 1
+  torqueCoefficient: 0.05
+  responseTime: 0.05
+  propellerVisual: {fileID: 433543171}
+  visualDegreesPerNewton: 600
 --- !u!1 &535844891
 GameObject:
   m_ObjectHideFlags: 0
@@ -620,7 +658,7 @@ GameObject:
   - component: {fileID: 535844893}
   - component: {fileID: 535844892}
   m_Layer: 0
-  m_Name: Cube
+  m_Name: Base
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -643,7 +681,7 @@ BoxCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
@@ -713,7 +751,7 @@ Transform:
   m_GameObject: {fileID: 535844891}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0.4, y: -0.2, z: -0.4}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 0.2, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -728,6 +766,11 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 585956523}
+  - component: {fileID: 585956528}
+  - component: {fileID: 585956527}
+  - component: {fileID: 585956526}
+  - component: {fileID: 585956525}
+  - component: {fileID: 585956524}
   m_Layer: 0
   m_Name: Drone
   m_TagString: Untagged
@@ -756,6 +799,95 @@ Transform:
   - {fileID: 852848409}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &585956524
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 585956522}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aceb621a756355241a33b53fcd37c11b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DroneAutoLevel
+  returnGain: 8
+  dampingGain: 3
+--- !u!114 &585956525
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 585956522}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a572df60af0e60541ba247e077ad4b96, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DroneMixer
+  motors:
+  - {fileID: 433543172}
+  - {fileID: 1177644444}
+  - {fileID: 145224596}
+  - {fileID: 852848410}
+  preserveAttitude: 1
+--- !u!54 &585956526
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 585956522}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 0
+--- !u!114 &585956527
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 585956522}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4cecb5878cdc05c4a84491eb1e40472f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DroneThrottle
+  climbAcceleration: 5
+  compensateTilt: 1
+  minCosTilt: 1
+--- !u!114 &585956528
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 585956522}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc8915dac223ee9478dff9ede1a9ff35, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DroneMotorAttitude
+  pitchAcceleration: 4
+  rollAcceleration: 4
+  yawAcceleration: 2
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0
@@ -817,8 +949,9 @@ GameObject:
   - component: {fileID: 852848408}
   - component: {fileID: 852848407}
   - component: {fileID: 852848406}
+  - component: {fileID: 852848410}
   m_Layer: 0
-  m_Name: Cube (4)
+  m_Name: Motor4
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -911,12 +1044,30 @@ Transform:
   m_GameObject: {fileID: 852848405}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0.4, y: 0.16, z: -0.4}
   m_LocalScale: {x: 0.5, y: 0.1, z: 0.5}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 585956523}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &852848410
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 852848405}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec7a31177886bde40b5b32ecfea5c52b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DroneMotor
+  maxThrust: 6
+  spinsClockwise: 0
+  torqueCoefficient: 0.05
+  responseTime: 0.05
+  propellerVisual: {fileID: 852848409}
+  visualDegreesPerNewton: 600
 --- !u!1 &973718230
 GameObject:
   m_ObjectHideFlags: 0
@@ -953,7 +1104,7 @@ BoxCollider:
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 3
   m_Size: {x: 1, y: 1, z: 1}
   m_Center: {x: 0, y: 0, z: 0}
@@ -1023,7 +1174,7 @@ Transform:
   m_GameObject: {fileID: 973718230}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0.4, y: -0.2, z: -1.098}
+  m_LocalPosition: {x: 0, y: 0, z: 0.66}
   m_LocalScale: {x: 0.2, y: 0.2, z: 0.4}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1041,8 +1192,9 @@ GameObject:
   - component: {fileID: 1177644442}
   - component: {fileID: 1177644441}
   - component: {fileID: 1177644440}
+  - component: {fileID: 1177644444}
   m_Layer: 0
-  m_Name: Cube (2)
+  m_Name: Motor2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1135,12 +1287,30 @@ Transform:
   m_GameObject: {fileID: 1177644439}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0.8, y: 0, z: -0.8}
+  m_LocalPosition: {x: -0.4, y: 0.16, z: -0.4}
   m_LocalScale: {x: 0.5, y: 0.1, z: 0.5}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 585956523}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1177644444
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1177644439}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec7a31177886bde40b5b32ecfea5c52b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DroneMotor
+  maxThrust: 6
+  spinsClockwise: 1
+  torqueCoefficient: 0.05
+  responseTime: 0.05
+  propellerVisual: {fileID: 1177644443}
+  visualDegreesPerNewton: 600
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
