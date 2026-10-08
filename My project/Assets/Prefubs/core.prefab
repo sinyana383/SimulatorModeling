@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 1272034512579548954}
   - component: {fileID: 6828387935848147208}
   - component: {fileID: -3596869322484327520}
+  - component: {fileID: 6605988567620873309}
   m_Layer: 0
   m_Name: core
   m_TagString: Untagged
@@ -156,3 +157,16 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!114 &6605988567620873309
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8039200932612894359}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11e8df389f395f34da468ea46d060016, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectileHit
+  destroyOnBalloonHit: 1
