@@ -83,16 +83,20 @@ public class TargetSpawner : MonoBehaviour
     [SerializeField] private float _minRadius = 0.4f; // м
     [SerializeField] private float _maxRadius = 1f;
 
+    // Дистанции подобраны так, чтобы попасть можно было ЛЮБЫМ ядром. Хуже всех летит лёгкое крупное ядро
+    // (m = 2 кг, r = 0.2 м — больше всего сопротивления на килограмм): на 3 м высоты оно долетает
+    // примерно до 49 м, на 14 м — до 40 м. Самая дальняя зона (35 м вперёд + 22 м вбок у стены ≈ 41 м)
+    // в это укладывается при углах ствола 5°–80°
     [Header("Типы мишеней (от лёгких к сложным)")]
     [SerializeField] private List<TargetType> _targetTypes = new List<TargetType>
     {
         //            название                       открыть убрать  дистанция   высота    скорость
-        new TargetType("Разминка: совсем близко",        0,  4,    15f, 22f,   3f,  6f,  1f, 1.5f, Color.white),
-        new TargetType("Близкая, низкая, медленная",     2, 10,    25f, 35f,   3f,  6f,  1f, 2f,   Color.green),
-        new TargetType("Средняя (как в задании)",        4,  0,    38f, 42f,   7f,  9f,  2f, 5f,   Color.yellow),
-        new TargetType("Дальняя, высокая, медленная",    6,  0,    65f, 80f,  14f, 18f,  1f, 2f,   Color.magenta),
-        new TargetType("Близкая, высокая, быстрая",      8,  0,    25f, 35f,  14f, 18f,  6f, 9f,   Color.cyan),
-        new TargetType("Дальняя, низкая, быстрая",      11,  0,    65f, 80f,   3f,  6f,  6f, 9f,   new Color(1f, 0.5f, 0f)),
+        new TargetType("Разминка: совсем близко",        0,  4,     8f, 12f,   3f,  5f,  1f, 1.5f, Color.white),
+        new TargetType("Близкая, низкая, медленная",     2, 10,    12f, 18f,   3f,  6f,  1f, 2f,   Color.green),
+        new TargetType("Средняя",                        4,  0,    20f, 25f,   5f,  8f,  2f, 5f,   Color.yellow),
+        new TargetType("Дальняя, высокая, медленная",    6,  0,    28f, 33f,  10f, 13f,  1f, 2f,   Color.magenta),
+        new TargetType("Близкая, высокая, быстрая",      8,  0,    14f, 18f,  12f, 15f,  6f, 9f,   Color.cyan),
+        new TargetType("Дальняя, низкая, быстрая",      11,  0,    30f, 35f,   3f,  5f,  6f, 9f,   new Color(1f, 0.5f, 0f)),
     };
 
     private int _activeTargets;

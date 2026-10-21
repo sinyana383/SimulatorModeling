@@ -18,6 +18,7 @@ Scene: `Assets/Scenes/SampleScene.unity`. Tick each box yourself in Unity.
 - [ ] One pair (`Next Mass`, `Next Radius`) is rolled in `Start` and after every shot — the same values go to `TrajectoryRenderer.Draw` **and** `QuadraticDrag.SetPhysicalParams` (see `CannonController.Fire` / `UpdateTrajectory`).
 - [ ] After each shot the HUD's bottom-left panel (`Следующее ядро`) shows a new pair and the line changes immediately. The Console logs `Выстрел #N: m = …, r = …`. **[auto]** 6 shots → 6 different pairs; the ball got exactly the pair the line was drawn with.
 - [ ] Cannonball scale = 2r, collision mode ContinuousDynamic. **[auto]**
+- [ ] The cannonball **is destroyed after any collision** (ground, balloon, anything): `Destroy On Any Hit` in `ProjectileHit` on the `core` prefab. The hit still counts, because the balloon gets its collision in the same physics step and `Destroy` only happens at the end of the frame. Old cannonballs no longer lie on the ground cutting the preview. **[auto]** the ball hit the ground at ~86 m and was gone on the next frame.
 
 ## 3. Preview = real flight
 - [ ] The live preview is **blue** (`Line Color` on TrajectoryRenderer) and shows **as one solid arc**, with no gaps or dashes. (It used to show in pieces: the transparent fog planes were drawn over it. The lines now use render queue 3100/3101, so they always draw after the fog.)
@@ -37,14 +38,14 @@ Scene: `Assets/Scenes/SampleScene.unity`. Tick each box yourself in Unity.
 
   | Type | Unlock at hits | Retire at hits | Distance, m | Height, m | Speed, m/s |
   |---|---|---|---|---|---|
-  | Разминка: совсем близко | 0 | 4 | 15–22 | 3–6 | 1–1.5 |
-  | Близкая, низкая, медленная | 2 | 10 | 25–35 | 3–6 | 1–2 |
-  | Средняя (как в задании) | 4 | — | 38–42 | 7–9 | 2–5 |
-  | Дальняя, высокая, медленная | 6 | — | 65–80 | 14–18 | 1–2 |
-  | Близкая, высокая, быстрая | 8 | — | 25–35 | 14–18 | 6–9 |
-  | Дальняя, низкая, быстрая | 11 | — | 65–80 | 3–6 | 6–9 |
+  | Разминка: совсем близко | 0 | 4 | 8–12 | 3–5 | 1–1.5 |
+  | Близкая, низкая, медленная | 2 | 10 | 12–18 | 3–6 | 1–2 |
+  | Средняя | 4 | — | 20–25 | 5–8 | 2–5 |
+  | Дальняя, высокая, медленная | 6 | — | 28–33 | 10–13 | 1–2 |
+  | Близкая, высокая, быстрая | 8 | — | 14–18 | 12–15 | 6–9 |
+  | Дальняя, низкая, быстрая | 11 | — | 30–35 | 3–5 | 6–9 |
 
-- [ ] Every type can be hit: aim with the barrel angle (R/F) and drive the cannon forward/back (W/S) until the arc passes through the target. At 43° the range is about 55–96 m, depending on the pair (bigger r and smaller m → more drag → shorter).
+- [ ] **Every zone can be hit by every cannonball.** The worst ball is the light, big one (m = 2 kg, r = 0.2 m: most drag per kg). It flies only ~52 m on flat ground and reaches ~49 m at 3 m height and ~40 m at 14 m, so the zones were moved closer (the farthest corner is 35 m ahead + 22 m to the side at the wall ≈ 41 m). **[auto]** in the engine, with the worst ball forced and the cannon aimed at the farthest corners (centre and at the wall), an angle between 5° and 80° was found every time where the preview passes within 0.08–0.21 m of the point (smallest balloon radius is 0.4 m). Offline check of all zone corners for the worst and the best ball (6 kg, 0.1 m): all reachable.
 - [ ] Targets are **your balloons** (`Balloon Prefabs` list: `ball`, `ball.001`, `ball.002`). The balloon model is only the picture: its own colliders and `BalloonMovement` are removed, and the envelope is fitted onto the target's SphereCollider (the basket hangs below). **[auto]** envelope half-width == collider radius == r, centres match, no extra colliders.
 - [ ] At most 4 targets at once; a new one appears every 2 s while there's room. **[auto]** counter 4 → 0 after the targets are destroyed.
 - [ ] Each target: random mass 1–5 kg, radius 0.4–1 m, **kinematic** Rigidbody, no gravity, horizontal speed taken from its type (table below). Kinematic = forces and impacts don't move it: the script moves it with `MovePosition` at a constant speed every physics step, so cannonballs and other balloons can't knock it off course. The mass is still set on the Rigidbody, but a kinematic body ignores it. Collisions use `ContinuousSpeculative`. **[auto]** in 1 s the balloon moved exactly its velocity; a hit on it still counts and explodes.

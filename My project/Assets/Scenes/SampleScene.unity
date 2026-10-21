@@ -1848,10 +1848,10 @@ MonoBehaviour:
     gizmoColor: {r: 1, g: 1, b: 1, a: 1}
     unlockAtHits: 0
     retireAtHits: 4
-    minDistance: 15
-    maxDistance: 22
+    minDistance: 8
+    maxDistance: 12
     minHeight: 3
-    maxHeight: 6
+    maxHeight: 5
     minSpeed: 1
     maxSpeed: 1.5
   - name: "\u0411\u043B\u0438\u0437\u043A\u0430\u044F, \u043D\u0438\u0437\u043A\u0430\u044F,
@@ -1860,22 +1860,21 @@ MonoBehaviour:
     gizmoColor: {r: 0, g: 1, b: 0, a: 1}
     unlockAtHits: 2
     retireAtHits: 10
-    minDistance: 25
-    maxDistance: 35
+    minDistance: 12
+    maxDistance: 18
     minHeight: 3
     maxHeight: 6
     minSpeed: 1
     maxSpeed: 2
-  - name: "\u0421\u0440\u0435\u0434\u043D\u044F\u044F (\u043A\u0430\u043A \u0432
-      \u0437\u0430\u0434\u0430\u043D\u0438\u0438)"
+  - name: "\u0421\u0440\u0435\u0434\u043D\u044F\u044F"
     spawnWeight: 1
     gizmoColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
     unlockAtHits: 4
     retireAtHits: 0
-    minDistance: 38
-    maxDistance: 42
-    minHeight: 7
-    maxHeight: 9
+    minDistance: 20
+    maxDistance: 25
+    minHeight: 5
+    maxHeight: 8
     minSpeed: 2
     maxSpeed: 5
   - name: "\u0414\u0430\u043B\u044C\u043D\u044F\u044F, \u0432\u044B\u0441\u043E\u043A\u0430\u044F,
@@ -1884,10 +1883,10 @@ MonoBehaviour:
     gizmoColor: {r: 1, g: 0, b: 1, a: 1}
     unlockAtHits: 6
     retireAtHits: 0
-    minDistance: 65
-    maxDistance: 80
-    minHeight: 14
-    maxHeight: 18
+    minDistance: 28
+    maxDistance: 33
+    minHeight: 10
+    maxHeight: 13
     minSpeed: 1
     maxSpeed: 2
   - name: "\u0411\u043B\u0438\u0437\u043A\u0430\u044F, \u0432\u044B\u0441\u043E\u043A\u0430\u044F,
@@ -1896,10 +1895,10 @@ MonoBehaviour:
     gizmoColor: {r: 0, g: 1, b: 1, a: 1}
     unlockAtHits: 8
     retireAtHits: 0
-    minDistance: 25
-    maxDistance: 35
-    minHeight: 14
-    maxHeight: 18
+    minDistance: 14
+    maxDistance: 18
+    minHeight: 12
+    maxHeight: 15
     minSpeed: 6
     maxSpeed: 9
   - name: "\u0414\u0430\u043B\u044C\u043D\u044F\u044F, \u043D\u0438\u0437\u043A\u0430\u044F,
@@ -1908,10 +1907,10 @@ MonoBehaviour:
     gizmoColor: {r: 1, g: 0.5, b: 0, a: 1}
     unlockAtHits: 11
     retireAtHits: 0
-    minDistance: 65
-    maxDistance: 80
+    minDistance: 30
+    maxDistance: 35
     minHeight: 3
-    maxHeight: 6
+    maxHeight: 5
     minSpeed: 6
     maxSpeed: 9
 --- !u!4 &1908418127
