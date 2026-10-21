@@ -15,6 +15,7 @@ GameObject:
   - component: {fileID: 6828387935848147208}
   - component: {fileID: -3596869322484327520}
   - component: {fileID: 6605988567620873309}
+  - component: {fileID: 7007221043754845588}
   m_Layer: 0
   m_Name: core
   m_TagString: Untagged
@@ -125,11 +126,8 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6b5549cf815ad8749911d3427426b0a6, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::QuadricDrag
-  _radius: 0.1
-  _dragCoefficient: 0.47
-  _airDensity: 1.225
-  _wind: {x: 0, y: 0, z: 0}
+  m_EditorClassIdentifier: Assembly-CSharp::QuadraticDrag
+  _lifetime: 20
 --- !u!54 &-3596869322484327520
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -170,3 +168,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectileHit
   destroyOnBalloonHit: 1
+--- !u!114 &7007221043754845588
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8039200932612894359}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 273e78d36d5a9fa4aa62358bbfb17364, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CoreTrail
+  _color: {r: 1, g: 0, b: 0, a: 1}
+  _width: 0.1
+  _lifetime: 20
