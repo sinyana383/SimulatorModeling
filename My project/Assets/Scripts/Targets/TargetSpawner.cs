@@ -5,15 +5,21 @@ using UnityEngine;
 using Random = UnityEngine.Random; // в System тоже есть Random — указываем, какой используем
 
 // Создаёт летающие мишени-воздушные шары разных типов: близкие/дальние, низкие/высокие, медленные/быстрые.
-// Расстояние считается от пушки по направлению forward этого объекта (поверни спавнер — повернутся зоны)
+// Шар появляется за одной боковой стеной тумана, пролетает поле и исчезает за другой — появление и
+// исчезновение не видно. Сложность растёт с попаданиями: сначала только близкие медленные шары,
+// потом открываются более трудные типы, а самые лёгкие уходят
 public class TargetSpawner : MonoBehaviour
 {
     [Serializable]
     public class TargetType
     {
         public string name = "Обычная";
-        [Min(0f)] public float spawnWeight = 1f; // чем больше, тем чаще появляется этот тип
+        [Min(0f)] public float spawnWeight = 1f; // чем больше, тем чаще появляется этот тип (среди доступных)
         public Color gizmoColor = Color.yellow;   // цвет зоны в окне Scene
+
+        [Header("Когда появляется (по числу попаданий)")]
+        public int unlockAtHits = 0;  // тип доступен, начиная с этого числа попаданий
+        public int retireAtHits = 0;  // и пропадает, начиная с этого (0 — не пропадает никогда)
 
         [Header("Расстояние от пушки, м")]
         public float minDistance = 38f;
@@ -30,10 +36,12 @@ public class TargetSpawner : MonoBehaviour
         // Пустой конструктор нужен, чтобы кнопка «+» в инспекторе могла создать новый тип
         public TargetType() { }
 
-        public TargetType(string name, float minDistance, float maxDistance, float minHeight, float maxHeight,
-            float minSpeed, float maxSpeed, Color gizmoColor)
+        public TargetType(string name, int unlockAtHits, int retireAtHits, float minDistance, float maxDistance,
+            float minHeight, float maxHeight, float minSpeed, float maxSpeed, Color gizmoColor)
         {
             this.name = name;
+            this.unlockAtHits = unlockAtHits;
+            this.retireAtHits = retireAtHits;
             this.minDistance = minDistance;
             this.maxDistance = maxDistance;
             this.minHeight = minHeight;
@@ -42,19 +50,31 @@ public class TargetSpawner : MonoBehaviour
             this.maxSpeed = maxSpeed;
             this.gizmoColor = gizmoColor;
         }
+
+        public bool IsAvailable(int hits)
+        {
+            return hits >= unlockAtHits && (retireAtHits <= 0 || hits < retireAtHits);
+        }
     }
 
     // Модели шаров (Assets/Prefubs/balloons). Модель — только картинка: физика мишени — это сфера-коллайдер
     // радиуса r на корневом объекте. Если список пуст, мишенью будет обычная сфера
     [SerializeField] private List<GameObject> _balloonPrefabs = new List<GameObject>();
-    // От чего считаем расстояние. Если не задано — от самого спавнера
+    // От чего считаем расстояние. Берём позицию пушки на СТАРТЕ — зоны мишеней остаются на месте,
+    // даже когда пушка ездит. Если не задано — считаем от самого спавнера
     [SerializeField] private Transform _cannon;
+
+    [Header("Боковые стены тумана")]
+    [SerializeField] private Transform _leftFog;
+    [SerializeField] private Transform _rightFog;
+    // Насколько глубже стены (плюс радиус шара) появляется и исчезает шар. С запасом: у тумана мягкие края
+    // (Soft Particles), и шар прямо за стеной немного просвечивал бы
+    [SerializeField] private float _hiddenMargin = 4f;
+    [SerializeField] private float _laneWidth = 30f; // ширина поля, если стены не заданы
 
     [Header("Спавн")]
     [SerializeField] private float _spawnInterval = 2f;
     [SerializeField] private int _maxTargets = 4;
-    [SerializeField] private float _laneWidth = 30f; // ширина полосы поперёк направления выстрела
-    [SerializeField] private float _targetLifetime = 15f;
 
     [Header("Параметры мишени (общие для всех типов)")]
     [SerializeField] private float _minMass = 1f;     // кг
@@ -62,23 +82,27 @@ public class TargetSpawner : MonoBehaviour
     [SerializeField] private float _minRadius = 0.4f; // м
     [SerializeField] private float _maxRadius = 1f;
 
-    [Header("Типы мишеней")]
+    [Header("Типы мишеней (от лёгких к сложным)")]
     [SerializeField] private List<TargetType> _targetTypes = new List<TargetType>
     {
-        new TargetType("Близкая, низкая, медленная",   25f, 35f,  3f,  6f, 1f, 2f, Color.green),
-        new TargetType("Близкая, высокая, быстрая",    25f, 35f, 14f, 18f, 6f, 9f, Color.cyan),
-        new TargetType("Средняя (как в задании)",      38f, 42f,  7f,  9f, 2f, 5f, Color.yellow),
-        new TargetType("Дальняя, низкая, быстрая",     65f, 80f,  3f,  6f, 6f, 9f, new Color(1f, 0.5f, 0f)),
-        new TargetType("Дальняя, высокая, медленная",  65f, 80f, 14f, 18f, 1f, 2f, Color.magenta),
+        //            название                       открыть убрать  дистанция   высота    скорость
+        new TargetType("Разминка: совсем близко",        0,  4,    15f, 22f,   3f,  6f,  1f, 1.5f, Color.white),
+        new TargetType("Близкая, низкая, медленная",     2, 10,    25f, 35f,   3f,  6f,  1f, 2f,   Color.green),
+        new TargetType("Средняя (как в задании)",        4,  0,    38f, 42f,   7f,  9f,  2f, 5f,   Color.yellow),
+        new TargetType("Дальняя, высокая, медленная",    6,  0,    65f, 80f,  14f, 18f,  1f, 2f,   Color.magenta),
+        new TargetType("Близкая, высокая, быстрая",      8,  0,    25f, 35f,  14f, 18f,  6f, 9f,   Color.cyan),
+        new TargetType("Дальняя, низкая, быстрая",      11,  0,    65f, 80f,   3f,  6f,  6f, 9f,   new Color(1f, 0.5f, 0f)),
     };
 
     private int _activeTargets;
     private int _hitsCount;
+    private Vector3 _origin;
 
     public int HitsCount => _hitsCount;
 
     private void Start()
     {
+        _origin = GetCurrentOrigin();
         StartCoroutine(SpawnRoutine());
     }
 
@@ -93,41 +117,64 @@ public class TargetSpawner : MonoBehaviour
         }
     }
 
-    // Случайный тип с учётом веса (как выбор шара в BalloonSpawner)
+    // Случайный тип с учётом веса — только среди доступных на текущем числе попаданий
     private TargetType GetRandomType()
     {
         float totalWeight = 0f;
         foreach (TargetType type in _targetTypes)
-            totalWeight += Mathf.Max(0f, type.spawnWeight);
+        {
+            if (type.IsAvailable(_hitsCount))
+                totalWeight += Mathf.Max(0f, type.spawnWeight);
+        }
 
         if (totalWeight <= 0f)
             return null;
 
         float randomValue = Random.Range(0f, totalWeight);
+        TargetType lastAvailable = null;
         foreach (TargetType type in _targetTypes)
         {
+            if (!type.IsAvailable(_hitsCount)) continue;
+
+            lastAvailable = type;
             randomValue -= Mathf.Max(0f, type.spawnWeight);
             if (randomValue <= 0f)
                 return type;
         }
 
-        return _targetTypes[_targetTypes.Count - 1];
+        return lastAvailable;
     }
 
     // Точка отсчёта на земле: позиция пушки (или спавнера), высоту берём из типа мишени
-    private Vector3 GetOrigin()
+    private Vector3 GetCurrentOrigin()
     {
         Vector3 origin = _cannon != null ? _cannon.position : transform.position;
         origin.y = 0f;
         return origin;
     }
 
-    // Направление «от пушки вперёд» и поперёк него — только по горизонтали
+    // Направление «от пушки вперёд» — только по горизонтали
     private Vector3 GetForward()
     {
         Vector3 forward = transform.forward;
         forward.y = 0f;
         return forward.sqrMagnitude > 1e-6f ? forward.normalized : Vector3.forward;
+    }
+
+    // Где стоят стены «поперёк»: расстояние от точки отсчёта вдоль right (слева — отрицательное)
+    private void GetWalls(Vector3 origin, Vector3 right, out float left, out float rightWall)
+    {
+        if (_leftFog != null && _rightFog != null)
+        {
+            // Dot — проекция на ось right: сколько метров вбок от origin до стены
+            left = Vector3.Dot(_leftFog.position - origin, right);
+            rightWall = Vector3.Dot(_rightFog.position - origin, right);
+        }
+        else
+        {
+            left = -_laneWidth * 0.5f;
+            rightWall = _laneWidth * 0.5f;
+        }
     }
 
     private void SpawnTarget()
@@ -137,11 +184,22 @@ public class TargetSpawner : MonoBehaviour
 
         Vector3 forward = GetForward();
         Vector3 right = Vector3.Cross(Vector3.up, forward); // перпендикуляр к forward в горизонтальной плоскости
+        GetWalls(_origin, right, out float leftWall, out float rightWall);
+
+        float mass = Random.Range(_minMass, _maxMass);
+        float radius = Random.Range(_minRadius, _maxRadius);
+        float speed = Random.Range(type.minSpeed, type.maxSpeed);
+
+        // Старт за одной стеной, финиш — за другой. hidden — насколько центр шара прячется за стену
+        float hidden = _hiddenMargin + radius;
+        float direction = Random.value < 0.5f ? -1f : 1f; // +1 — летит слева направо
+        float startSide = direction > 0f ? leftWall - hidden : rightWall + hidden;
+        float pathLength = (rightWall - leftWall) + 2f * hidden;
 
         Vector3 spawnPosition =
-            GetOrigin() +
+            _origin +
             forward * Random.Range(type.minDistance, type.maxDistance) +
-            right * (Random.Range(-0.5f, 0.5f) * _laneWidth) +
+            right * startSide +
             Vector3.up * Random.Range(type.minHeight, type.maxHeight);
 
         GameObject targetObject;
@@ -158,15 +216,12 @@ public class TargetSpawner : MonoBehaviour
 
         Target target = targetObject.AddComponent<Target>(); // RequireComponent сам добавит Rigidbody
 
-        float mass = Random.Range(_minMass, _maxMass);
-        float radius = Random.Range(_minRadius, _maxRadius);
-
-        // Горизонтальная скорость поперёк направления выстрела, влево или вправо
-        float direction = Random.value < 0.5f ? -1f : 1f;
-        Vector3 velocity = right * (direction * Random.Range(type.minSpeed, type.maxSpeed));
+        // Время жизни = время, за которое шар долетит до места за противоположной стеной.
+        // Так он исчезает там, где его не видно
+        float lifetime = pathLength / speed;
 
         // Init ставит масштаб 2r — вместе с ним растут и коллайдер, и модель шара
-        target.Init(mass, radius, velocity, _targetLifetime);
+        target.Init(mass, radius, right * (direction * speed), lifetime);
 
         _activeTargets++;
         target.OnTargetHit += () => _hitsCount++;
@@ -221,25 +276,39 @@ public class TargetSpawner : MonoBehaviour
 
     private void OnGUI()
     {
-        GUI.Box(new Rect(10, 90, 260, 25), $"Попаданий: {_hitsCount}");
+        // Сколько попаданий осталось до открытия следующего типа
+        int nextUnlock = int.MaxValue;
+        foreach (TargetType type in _targetTypes)
+        {
+            if (type.unlockAtHits > _hitsCount)
+                nextUnlock = Mathf.Min(nextUnlock, type.unlockAtHits);
+        }
+
+        string next = nextUnlock == int.MaxValue
+            ? "все типы открыты"
+            : $"новый тип через {nextUnlock - _hitsCount}";
+        GUI.Box(new Rect(10, 90, 260, 25), $"Попаданий: {_hitsCount}  ({next})");
     }
 
-    // Рисует зону каждого типа своим цветом (только в окне Scene)
+    // Рисует зону каждого типа своим цветом между стенами (только в окне Scene)
     private void OnDrawGizmos()
     {
         if (_targetTypes == null) return;
 
+        Vector3 origin = Application.isPlaying ? _origin : GetCurrentOrigin();
         Vector3 forward = GetForward();
-        Gizmos.matrix = Matrix4x4.TRS(GetOrigin(), Quaternion.LookRotation(forward), Vector3.one);
+        Vector3 right = Vector3.Cross(Vector3.up, forward);
+        GetWalls(origin, right, out float leftWall, out float rightWall);
 
+        Gizmos.matrix = Matrix4x4.TRS(origin, Quaternion.LookRotation(forward), Vector3.one);
         foreach (TargetType type in _targetTypes)
         {
             Gizmos.color = type.gizmoColor;
             // В локальных осях: x — поперёк, y — высота, z — расстояние от пушки
-            Vector3 center = new Vector3(0f,
+            Vector3 center = new Vector3((leftWall + rightWall) * 0.5f,
                 (type.minHeight + type.maxHeight) * 0.5f,
                 (type.minDistance + type.maxDistance) * 0.5f);
-            Vector3 size = new Vector3(_laneWidth,
+            Vector3 size = new Vector3(rightWall - leftWall,
                 type.maxHeight - type.minHeight,
                 type.maxDistance - type.minDistance);
             Gizmos.DrawWireCube(center, size);

@@ -28,23 +28,31 @@ Scene: `Assets/Scenes/SampleScene.unity`. Tick each box yourself in Unity.
 - [ ] Optional: set `Wind` on TrajectoryRenderer (e.g. (5, 0, 0)) — line bends, ball still lands at its end (ball gets the same wind via `SetPhysicalParams`).
 
 ## 4. Flying targets (TargetSpawner)
-- [ ] `TargetSpawner` → `Cannon` field = the Cannon. Distances are measured from the cannon along the spawner's forward (+Z).
-- [ ] **Target types** (`Target Types` list, editable in the Inspector; each zone is drawn in its own colour in the Scene view). The type shows in the target's name in the Hierarchy. **[auto]** 60 spawns, every value within its type's range:
+- [ ] `TargetSpawner` → `Cannon` field = the Cannon. Distances are measured from the cannon's **start** position along the spawner's forward (+Z), so the zones stay put while the cannon drives.
+- [ ] **Side fog walls** `LeftFogPlane` (x = −22) and `RightFogPlane` (x = +22): same `FogDown` material as the bottom fog, no collider (so they don't cut the preview). Assigned to `Left Fog` / `Right Fog` on the spawner.
+- [ ] A balloon **appears behind one wall and disappears behind the other**: it spawns 4 m + r past a wall and lives exactly `path / speed` seconds, so it's gone just past the opposite wall. **[auto]** 200 spawns: every one hidden at spawn and at despawn; in a render looking at the left wall, a balloon parked behind it was not visible.
+- [ ] **Difficulty grows with hits**: at the start only close, slow "Разминка" balloons; harder types unlock as you score, and the easiest ones retire (`Unlock At Hits` / `Retire At Hits` on each type). The GUI shows `Попаданий: N (новый тип через K)`. **[auto]** checked at 0 / 3 / 5 / 9 / 12 hits: only the types from the table spawned.
 
-  | Type | Distance, m | Height, m | Speed, m/s |
-  |---|---|---|---|
-  | Близкая, низкая, медленная | 25–35 | 3–6 | 1–2 |
-  | Близкая, высокая, быстрая | 25–35 | 14–18 | 6–9 |
-  | Средняя (как в задании) | 38–42 | 7–9 | 2–5 |
-  | Дальняя, низкая, быстрая | 65–80 | 3–6 | 6–9 |
-  | Дальняя, высокая, медленная | 65–80 | 14–18 | 1–2 |
+  | Type | Unlock at hits | Retire at hits | Distance, m | Height, m | Speed, m/s |
+  |---|---|---|---|---|---|
+  | Разминка: совсем близко | 0 | 4 | 15–22 | 3–6 | 1–1.5 |
+  | Близкая, низкая, медленная | 2 | 10 | 25–35 | 3–6 | 1–2 |
+  | Средняя (как в задании) | 4 | — | 38–42 | 7–9 | 2–5 |
+  | Дальняя, высокая, медленная | 6 | — | 65–80 | 14–18 | 1–2 |
+  | Близкая, высокая, быстрая | 8 | — | 25–35 | 14–18 | 6–9 |
+  | Дальняя, низкая, быстрая | 11 | — | 65–80 | 3–6 | 6–9 |
 
 - [ ] Every type can be hit: aim with the barrel angle (R/F) and drive the cannon forward/back (W/S) until the arc passes through the target. At 43° the range is about 55–96 m, depending on the pair (bigger r and smaller m → more drag → shorter).
 - [ ] Targets are **your balloons** (`Balloon Prefabs` list: `ball`, `ball.001`, `ball.002`). The balloon model is only the picture: its own colliders and `BalloonMovement` are removed, and the envelope is fitted onto the target's SphereCollider (the basket hangs below). **[auto]** envelope half-width == collider radius == r, centres match, no extra colliders.
 - [ ] At most 4 targets at once; a new one appears every 2 s while there's room. **[auto]** counter 4 → 0 after the targets are destroyed.
 - [ ] Each target: random mass 1–5 kg, radius 0.4–1 m, Rigidbody, no gravity, horizontal speed taken from its type (table below). **[auto]**
 - [ ] Collider matches the radius (scale 2r). **[auto]** world collider radius == target radius for all 4.
-- [ ] A target that isn't hit disappears after 15 s.
+- [ ] A target that isn't hit disappears by itself (behind the opposite fog wall).
+
+## Camera (third person)
+- [ ] `Main Camera` has **ThirdPersonCamera** (`Target` = Cannon); it follows the cannon and turns with it (Q/E).
+- [ ] **Hold the right mouse button and move the mouse** to orbit; **mouse wheel** zooms (2–60 m, 10% per notch).
+- [ ] The camera never goes past a fog plane (sides, top, bottom; the `Fog Planes` list). It moves closer instead, so hidden balloons stay hidden. **[auto]** asked for 45 m to the side → camera stopped at x = −21 (wall at −22).
 
 ## 5. Optional: hit counting + painting
 - [ ] Hit = a collision with an object that has `QuadraticDrag`; ground and other objects don't count.
@@ -55,7 +63,8 @@ Scene: `Assets/Scenes/SampleScene.unity`. Tick each box yourself in Unity.
 ## Scene changes made for this assignment
 - `BottomFogPlane` got a **MeshCollider** — it's the "ground" where the line ends and the cannonballs land (the island collider is only ~5 m wide).
 - `BalloonSpawner`, `BalloonDestoryer`, `ball` (from the previous lesson) are **disabled, not deleted**: their colliders would cut the preview line. Turn them back on if you need them.
-- Main Camera moved to (-12, 10, -15), looking at the target zone, so the arc is visible.
+- Main Camera is now driven by `ThirdPersonCamera` (its saved position no longer matters).
+- Added `LeftFogPlane` / `RightFogPlane`.
 - `Muzzle` moved up to the top of the barrel, (-0.06, 0.75, 0.25): it used to sit 2 cm *inside* the island, so every ball spawned touching the ground.
 - `TargetTemplate` removed (balloon prefabs are used instead).
 - `QuadricDrag.cs` renamed to `QuadraticDrag.cs` (same GUID, the `core` prefab still works).
