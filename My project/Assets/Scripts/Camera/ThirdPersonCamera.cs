@@ -2,7 +2,11 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Камера от третьего лица: летает по сфере вокруг пушки.
-// Зажатая правая кнопка мыши + движение — вращение, колесо — приближение/отдаление
+// Движение мыши — вращение (курсор спрятан и закреплён в центре окна), колесо — приближение/отдаление.
+// Esc — вернуть курсор (например, чтобы нажать что-то в редакторе), клик в окне игры — снова захватить.
+// [ExecuteAlways] — LateUpdate работает и в режиме редактирования, поэтому камера стоит на своём месте
+// ещё до нажатия Play (вид в Game совпадает с игрой). Двигать её в редакторе — полями Yaw/Pitch/Distance
+[ExecuteAlways]
 public class ThirdPersonCamera : MonoBehaviour
 {
     [SerializeField] private Transform _target;            // за кем следим (пушка)
@@ -29,11 +33,27 @@ public class ThirdPersonCamera : MonoBehaviour
     [SerializeField] private Transform[] _fogPlanes;
     [SerializeField] private float _wallPadding = 1f;
 
+    private void Start()
+    {
+        if (Application.isPlaying)
+            LockCursor(true);
+    }
+
+    // Locked — курсор невидим и стоит в центре, но движение мыши (delta) всё равно приходит.
+    // Без этого курсор упёрся бы в край экрана, и камера перестала бы крутиться
+    private void LockCursor(bool locked)
+    {
+        Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+        Cursor.visible = !locked;
+    }
+
     private void LateUpdate()
     {
         if (_target == null) return;
 
-        HandleMouse();
+        // Мышь читаем только в игре: в редакторе ПКМ и колесо управляют окном Scene, а не нашей камерой
+        if (Application.isPlaying)
+            HandleMouse();
 
         // Позиция на сфере: поворачиваем вектор «назад» на yaw/pitch и отходим на _distance от центра.
         // LateUpdate — после того, как пушка сдвинулась в Update, иначе камера дрожала бы на кадр позади
@@ -79,8 +99,14 @@ public class ThirdPersonCamera : MonoBehaviour
         Mouse mouse = Mouse.current;
         if (mouse == null) return;
 
-        // Вращаем только с зажатой ПКМ — так курсор свободен, и камера не крутится от случайных движений
-        if (mouse.rightButton.isPressed)
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+            LockCursor(false);
+        else if (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame)
+            LockCursor(true);
+
+        // Крутим, только пока курсор захвачен — иначе камера вертелась бы, когда тянешься мышью к редактору
+        if (Cursor.lockState == CursorLockMode.Locked)
         {
             Vector2 delta = mouse.delta.ReadValue(); // сдвиг мыши в пикселях за кадр
             _yaw += delta.x * _mouseSensitivity;

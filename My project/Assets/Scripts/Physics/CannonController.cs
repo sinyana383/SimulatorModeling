@@ -16,6 +16,12 @@ public class CannonController : MonoBehaviour
     [SerializeField] private float _moveSpeed = 5f;      // м/с
     [SerializeField] private float _rotationSpeed = 60f; // градусов в секунду
 
+    [Header("Границы острова")]
+    // Коллайдер острова. Пушка ездит, только пока он есть под ней. Проверяем именно ЭТОТ коллайдер
+    // (Collider.Raycast), а не любой: снизу ещё есть большая плоскость тумана с коллайдером — по ней ездить нельзя
+    [SerializeField] private Collider _ground;
+    [SerializeField] private float _edgeMargin = 0.3f; // насколько отступать от края (примерно полразмера пушки)
+
     [Header("Наклон ствола (R/F или стрелки вверх/вниз)")]
     // Модель ствола — только для вида; направление выстрела задаёт Muzzle
     [SerializeField] private Transform _barrel;
@@ -26,6 +32,7 @@ public class CannonController : MonoBehaviour
 
     private Quaternion _barrelStartRotation;
     private float _startPitch;
+    private float _heightAboveGround; // на сколько пушка выше поверхности острова (запоминаем на старте)
 
     [Header("Диапазоны снаряда")]
     [SerializeField] private float _minMass = 2f;      // кг
@@ -43,6 +50,10 @@ public class CannonController : MonoBehaviour
     private int _shotsCount;
 
     public int ShotsCount => _shotsCount;
+    // Для интерфейса (GameHud)
+    public float NextMass => _nextMass;
+    public float NextRadius => _nextRadius;
+    public float Pitch => _pitch;
 
     private void Awake()
     {
@@ -65,6 +76,10 @@ public class CannonController : MonoBehaviour
     private void Start()
     {
         RollNextProjectile();
+
+        // Пушка будет ехать по рельефу острова, сохраняя ту же высоту над поверхностью, что и сейчас
+        if (_ground != null && TryGetGroundHeight(_body.position, out float groundY))
+            _heightAboveGround = _body.position.y - groundY;
     }
 
     private void Update()
@@ -99,8 +114,76 @@ public class CannonController : MonoBehaviour
         if (keyboard.qKey.isPressed) turn -= 1f;
 
         // Движение по осям X и Z мира, умножаем на deltaTime, чтобы скорость не зависела от fps
-        _body.Translate(move * (_moveSpeed * Time.deltaTime), Space.World);
+        Vector3 delta = move * (_moveSpeed * Time.deltaTime);
+        if (delta != Vector3.zero)
+        {
+            // Если по диагонали нельзя (упёрлись в край) — пробуем по одной оси: пушка «скользит» вдоль края,
+            // а не застревает
+            if (!TryMove(delta))
+            {
+                if (!TryMove(new Vector3(delta.x, 0f, 0f)))
+                    TryMove(new Vector3(0f, 0f, delta.z));
+            }
+        }
+
         _body.Rotate(Vector3.up, turn * _rotationSpeed * Time.deltaTime, Space.World);
+    }
+
+    private bool TryMove(Vector3 delta)
+    {
+        if (delta == Vector3.zero) return false;
+
+        Vector3 newPosition = _body.position + delta;
+
+        // Коллайдер острова не задан — границ нет
+        if (_ground == null)
+        {
+            _body.position = newPosition;
+            return true;
+        }
+
+        if (!IsInsideIsland(newPosition, out float groundY))
+            return false;
+
+        newPosition.y = groundY + _heightAboveGround; // едем по рельефу
+        _body.position = newPosition;
+        return true;
+    }
+
+    // Остров под центром пушки и под четырьмя точками вокруг него на расстоянии _edgeMargin.
+    // Так пушка не свешивается за край, даже если её центр ещё над островом
+    private bool IsInsideIsland(Vector3 center, out float groundY)
+    {
+        if (!TryGetGroundHeight(center, out groundY))
+            return false;
+
+        Vector3[] offsets =
+        {
+            Vector3.forward * _edgeMargin, Vector3.back * _edgeMargin,
+            Vector3.left * _edgeMargin, Vector3.right * _edgeMargin
+        };
+
+        foreach (Vector3 offset in offsets)
+        {
+            if (!TryGetGroundHeight(center + offset, out _))
+                return false;
+        }
+
+        return true;
+    }
+
+    // Луч сверху вниз только по коллайдеру острова. Попали — под точкой остров, hit.point.y — его высота
+    private bool TryGetGroundHeight(Vector3 point, out float groundY)
+    {
+        Ray ray = new Ray(new Vector3(point.x, point.y + 20f, point.z), Vector3.down);
+        if (_ground.Raycast(ray, out RaycastHit hit, 100f))
+        {
+            groundY = hit.point.y;
+            return true;
+        }
+
+        groundY = 0f;
+        return false;
     }
 
     private void HandlePitchInput()
@@ -171,12 +254,5 @@ public class CannonController : MonoBehaviour
 
         Vector3 initialVelocity = _muzzle.forward * _launchSpeed;
         _trajectoryRenderer.Draw(_muzzle.position, initialVelocity, _nextMass, _nextRadius);
-    }
-
-    private void OnGUI()
-    {
-        GUI.Box(new Rect(10, 10, 260, 75),
-            $"Выстрелов: {_shotsCount}    Угол: {_pitch:F0}°\n" +
-            $"Следующее ядро:\nm = {_nextMass:F2} кг, r = {_nextRadius:F3} м");
     }
 }

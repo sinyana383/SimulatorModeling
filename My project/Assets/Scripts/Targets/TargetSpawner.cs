@@ -60,6 +60,7 @@ public class TargetSpawner : MonoBehaviour
     // Модели шаров (Assets/Prefubs/balloons). Модель — только картинка: физика мишени — это сфера-коллайдер
     // радиуса r на корневом объекте. Если список пуст, мишенью будет обычная сфера
     [SerializeField] private List<GameObject> _balloonPrefabs = new List<GameObject>();
+    [SerializeField] private GameObject _explosionPrefab; // эффект взрыва при попадании (VFX/FX_Explosion_A_1_air)
     // От чего считаем расстояние. Берём позицию пушки на СТАРТЕ — зоны мишеней остаются на месте,
     // даже когда пушка ездит. Если не задано — считаем от самого спавнера
     [SerializeField] private Transform _cannon;
@@ -99,6 +100,21 @@ public class TargetSpawner : MonoBehaviour
     private Vector3 _origin;
 
     public int HitsCount => _hitsCount;
+
+    // Сколько попаданий осталось до открытия следующего типа (-1 — все типы уже открыты)
+    public int HitsToNextUnlock
+    {
+        get
+        {
+            int nextUnlock = int.MaxValue;
+            foreach (TargetType type in _targetTypes)
+            {
+                if (type.unlockAtHits > _hitsCount)
+                    nextUnlock = Mathf.Min(nextUnlock, type.unlockAtHits);
+            }
+            return nextUnlock == int.MaxValue ? -1 : nextUnlock - _hitsCount;
+        }
+    }
 
     private void Start()
     {
@@ -194,6 +210,7 @@ public class TargetSpawner : MonoBehaviour
         float hidden = _hiddenMargin + radius;
         float direction = Random.value < 0.5f ? -1f : 1f; // +1 — летит слева направо
         float startSide = direction > 0f ? leftWall - hidden : rightWall + hidden;
+        float endSide = direction > 0f ? rightWall + hidden : leftWall - hidden;
         float pathLength = (rightWall - leftWall) + 2f * hidden;
 
         Vector3 spawnPosition =
@@ -216,12 +233,13 @@ public class TargetSpawner : MonoBehaviour
 
         Target target = targetObject.AddComponent<Target>(); // RequireComponent сам добавит Rigidbody
 
-        // Время жизни = время, за которое шар долетит до места за противоположной стеной.
-        // Так он исчезает там, где его не видно
-        float lifetime = pathLength / speed;
+        // Шар удаляет себя, как только пролетит точку за противоположной стеной (там его не видно).
+        // Запасное время жизни — вдвое больше, чем нужно на весь путь
+        Vector3 exitPoint = _origin + right * endSide;
+        float maxLifetime = 2f * pathLength / speed;
 
         // Init ставит масштаб 2r — вместе с ним растут и коллайдер, и модель шара
-        target.Init(mass, radius, right * (direction * speed), lifetime);
+        target.Init(mass, radius, right * (direction * speed), exitPoint, maxLifetime, _explosionPrefab);
 
         _activeTargets++;
         target.OnTargetHit += () => _hitsCount++;
@@ -272,22 +290,6 @@ public class TargetSpawner : MonoBehaviour
         }
 
         return root;
-    }
-
-    private void OnGUI()
-    {
-        // Сколько попаданий осталось до открытия следующего типа
-        int nextUnlock = int.MaxValue;
-        foreach (TargetType type in _targetTypes)
-        {
-            if (type.unlockAtHits > _hitsCount)
-                nextUnlock = Mathf.Min(nextUnlock, type.unlockAtHits);
-        }
-
-        string next = nextUnlock == int.MaxValue
-            ? "все типы открыты"
-            : $"новый тип через {nextUnlock - _hitsCount}";
-        GUI.Box(new Rect(10, 90, 260, 25), $"Попаданий: {_hitsCount}  ({next})");
     }
 
     // Рисует зону каждого типа своим цветом между стенами (только в окне Scene)

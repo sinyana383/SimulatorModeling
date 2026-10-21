@@ -8,14 +8,15 @@ Scene: `Assets/Scenes/SampleScene.unity`. Tick each box yourself in Unity.
 - [ ] Muzzle is a separate child object named **Muzzle** (was `LaunchPoint`) and is assigned to the `Muzzle` field.
 - [ ] `Launch Speed` = 35 m/s; `Points Count` (TrajectoryRenderer) = 400.
 - [ ] Play: **W/A/S/D** moves the whole cannon along X/Z, **Q/E** turns it around Y.
+- [ ] The cannon **can't leave the flying island**: a move is allowed only if the island collider (`Ground` = `island/mesh1`) is under the cannon's centre and under 4 points `Edge Margin` = 0.3 m around it; at the edge it slides along it. It also follows the island's relief (keeps its start height above the surface). **[auto]** driving 8 m in 6 directions: stopped at the edge every time, island still under it (e.g. x = −1.2 … 2.1, z = −1.9 … 1.5).
 - [ ] The line starts at the muzzle and moves/turns with the cannon. **[auto]** after moving (3, 0, 2) and turning 30°: line start == muzzle position, line direction turned by 30°.
-- [ ] **R/F** (or **↑/↓**) raises/lowers the barrel (rotation around X), 5°–80°, 30°/s; the start angle is 43°. The current angle shows at the top left (`Угол: …°`). The Muzzle turns (it sets the firing direction) and so does the barrel model (`Barrel` field = the `Cannon` mesh inside the cannon), and the line rebuilds right away. **[auto]** at 15° / 43° / 70°: muzzle angle exactly as set, red path == preview at every point (0.0000 m). Example pair: arc peak 4 m / 18 m / 35 m.
+- [ ] **R/F** (or **↑/↓**) raises/lowers the barrel (rotation around X), 5°–80°, 30°/s; the start angle is 43°. The current angle shows in the HUD's bottom-left panel (`Угол ствола: …°`). The Muzzle turns (it sets the firing direction) and so does the barrel model (`Barrel` field = the `Cannon` mesh inside the cannon), and the line rebuilds right away. **[auto]** at 15° / 43° / 70°: muzzle angle exactly as set, red path == preview at every point (0.0000 m). Example pair: arc peak 4 m / 18 m / 35 m.
 - [ ] **Space** fires.
 
 ## 2. Random mass and radius per shot
 - [ ] Ranges on CannonController: mass 2–6 kg, radius 0.1–0.2 m.
 - [ ] One pair (`Next Mass`, `Next Radius`) is rolled in `Start` and after every shot — the same values go to `TrajectoryRenderer.Draw` **and** `QuadraticDrag.SetPhysicalParams` (see `CannonController.Fire` / `UpdateTrajectory`).
-- [ ] After each shot the top-left box shows a new pair and the line changes immediately. The Console logs `Выстрел #N: m = …, r = …`. **[auto]** 6 shots → 6 different pairs; the ball got exactly the pair the line was drawn with.
+- [ ] After each shot the HUD's bottom-left panel (`Следующее ядро`) shows a new pair and the line changes immediately. The Console logs `Выстрел #N: m = …, r = …`. **[auto]** 6 shots → 6 different pairs; the ball got exactly the pair the line was drawn with.
 - [ ] Cannonball scale = 2r, collision mode ContinuousDynamic. **[auto]**
 
 ## 3. Preview = real flight
@@ -30,8 +31,9 @@ Scene: `Assets/Scenes/SampleScene.unity`. Tick each box yourself in Unity.
 ## 4. Flying targets (TargetSpawner)
 - [ ] `TargetSpawner` → `Cannon` field = the Cannon. Distances are measured from the cannon's **start** position along the spawner's forward (+Z), so the zones stay put while the cannon drives.
 - [ ] **Side fog walls** `LeftFogPlane` (x = −22) and `RightFogPlane` (x = +22): same `FogDown` material as the bottom fog, no collider (so they don't cut the preview). Assigned to `Left Fog` / `Right Fog` on the spawner.
+- [ ] No visible seam between the fog planes: all four fog planes, the scene fog and the camera background are the same colour, (0.784, 0.831, 0.835). `FogUp` was a bit darker and showed as a vertical stripe between the side walls. All four fog planes are scaled ×300 (3 km), wider than the camera's view distance (1 km).
 - [ ] A balloon **appears behind one wall and disappears behind the other**: it spawns 4 m + r past a wall and lives exactly `path / speed` seconds, so it's gone just past the opposite wall. **[auto]** 200 spawns: every one hidden at spawn and at despawn; in a render looking at the left wall, a balloon parked behind it was not visible.
-- [ ] **Difficulty grows with hits**: at the start only close, slow "Разминка" balloons; harder types unlock as you score, and the easiest ones retire (`Unlock At Hits` / `Retire At Hits` on each type). The GUI shows `Попаданий: N (новый тип через K)`. **[auto]** checked at 0 / 3 / 5 / 9 / 12 hits: only the types from the table spawned.
+- [ ] **Difficulty grows with hits**: at the start only close, slow "Разминка" balloons; harder types unlock as you score, and the easiest ones retire (`Unlock At Hits` / `Retire At Hits` on each type). The HUD's score panel shows `Новый тип мишени через: K`. **[auto]** checked at 0 / 3 / 5 / 9 / 12 hits: only the types from the table spawned.
 
   | Type | Unlock at hits | Retire at hits | Distance, m | Height, m | Speed, m/s |
   |---|---|---|---|---|---|
@@ -45,25 +47,30 @@ Scene: `Assets/Scenes/SampleScene.unity`. Tick each box yourself in Unity.
 - [ ] Every type can be hit: aim with the barrel angle (R/F) and drive the cannon forward/back (W/S) until the arc passes through the target. At 43° the range is about 55–96 m, depending on the pair (bigger r and smaller m → more drag → shorter).
 - [ ] Targets are **your balloons** (`Balloon Prefabs` list: `ball`, `ball.001`, `ball.002`). The balloon model is only the picture: its own colliders and `BalloonMovement` are removed, and the envelope is fitted onto the target's SphereCollider (the basket hangs below). **[auto]** envelope half-width == collider radius == r, centres match, no extra colliders.
 - [ ] At most 4 targets at once; a new one appears every 2 s while there's room. **[auto]** counter 4 → 0 after the targets are destroyed.
-- [ ] Each target: random mass 1–5 kg, radius 0.4–1 m, Rigidbody, no gravity, horizontal speed taken from its type (table below). **[auto]**
+- [ ] Each target: random mass 1–5 kg, radius 0.4–1 m, **kinematic** Rigidbody, no gravity, horizontal speed taken from its type (table below). Kinematic = forces and impacts don't move it: the script moves it with `MovePosition` at a constant speed every physics step, so cannonballs and other balloons can't knock it off course. The mass is still set on the Rigidbody, but a kinematic body ignores it. Collisions use `ContinuousSpeculative`. **[auto]** in 1 s the balloon moved exactly its velocity; a hit on it still counts and explodes.
 - [ ] Collider matches the radius (scale 2r). **[auto]** world collider radius == target radius for all 4.
-- [ ] A target that isn't hit disappears by itself (behind the opposite fog wall).
+- [ ] A target that isn't hit is deleted **as soon as it passes the exit point behind the opposite fog wall** (4 m + r past it; checked every physics step in `Target.FixedUpdate`). A backup timer (twice the crossing time) catches a balloon that got pushed off course.
 
 ## Camera (third person)
 - [ ] `Main Camera` has **ThirdPersonCamera** (`Target` = Cannon); it follows the cannon and turns with it (Q/E).
-- [ ] **Hold the right mouse button and move the mouse** to orbit; **mouse wheel** zooms (2–60 m, 10% per notch).
+- [ ] **Moving the mouse** orbits the camera (no button; the cursor is hidden and locked in the game window). **Esc** frees the cursor, a click in the game window captures it again. The **mouse wheel** zooms (2–60 m, 10% per notch).
 - [ ] The camera never goes past a fog plane (sides, top, bottom; the `Fog Planes` list). It moves closer instead, so hidden balloons stay hidden. **[auto]** asked for 45 m to the side → camera stopped at x = −21 (wall at −22).
 
 ## 5. Optional: hit counting + painting
 - [ ] Hit = a collision with an object that has `QuadraticDrag`; ground and other objects don't count.
-- [ ] One target counts once (`_isHit` flag), even if the ball touches it for several frames. **[auto]** 400 physics steps after the hit → `Попаданий: 1`.
-- [ ] The hit target turns red, falls and disappears after 2 s. **[auto]**
-- [ ] Top-left: `Выстрелов: N`, `Попаданий: M`.
+- [ ] One target counts once (`_isHit` flag), even if the ball touches it for several frames. **[auto]** 400 physics steps after the hit → hits = 1.
+- [ ] A hit balloon **explodes**: the `VFX/FX_Explosion_A_1_air` effect plays at its position scaled to the balloon's radius (`Explosion Scale Per Radius` = 1.6) and slowed down (`Explosion Speed` = 0.4 → the particles play 2.5× slower), and the balloon is removed at once. The effect object deletes itself when its particles finish. **[auto]** explosion spawned at the target's position, hits 0 → 1, balloon gone.
+- [ ] **HUD** (Canvas `HUD` in the scene, visible in Edit mode too; `GameHud` script fills in the numbers during play):
+  - top-left `ScorePanel`: **СЧЁТ** (hits) and **Точность** %;
+  - top-right `ControlsPanel`: WASD, Q/E, R/F, Пробел, Мышь — вращение камеры, Колёсико — зум (fixed text, edit it right in the scene);
+  - bottom-left `StatsPanel`: next cannonball's mass, radius and the barrel angle.
+  **[auto]** after 1 hit with 1 shot: `СЧЁТ: 1`, `Точность: 100%`; bottom panel shows the next ball's mass, radius and barrel angle.
 
 ## Scene changes made for this assignment
 - `BottomFogPlane` got a **MeshCollider** — it's the "ground" where the line ends and the cannonballs land (the island collider is only ~5 m wide).
 - `BalloonSpawner`, `BalloonDestoryer`, `ball` (from the previous lesson) are **disabled, not deleted**: their colliders would cut the preview line. Turn them back on if you need them.
-- Main Camera is now driven by `ThirdPersonCamera` (its saved position no longer matters).
+- Main Camera is driven by `ThirdPersonCamera`, in Edit mode too (`[ExecuteAlways]`): the Game view shows the same framing before you press Play. To move it in the editor, change Yaw / Pitch / Distance on the component; dragging the camera by hand snaps it back.
+- `FogUp` material colour set to the fog colour; fog planes scaled to 300.
 - Added `LeftFogPlane` / `RightFogPlane`.
 - `Muzzle` moved up to the top of the barrel, (-0.06, 0.75, 0.25): it used to sit 2 cm *inside* the island, so every ball spawned touching the ground.
 - `TargetTemplate` removed (balloon prefabs are used instead).
@@ -74,4 +81,4 @@ Scene: `Assets/Scenes/SampleScene.unity`. Tick each box yourself in Unity.
 2. **m × 2** (r the same): drag force **doesn't change** (depends on ρ, Cd, A, v); drag acceleration Fd/m → **×½** → range is longer. Gravity force mg doubles, but its acceleration is still g. In a vacuum the only acceleration is g for every mass, so mass doesn't affect range.
 3. **Same material:** m ∝ r³, A ∝ r² → drag acceleration ∝ r²/r³ = 1/r → the **small** ball is slowed ("blown") more.
 
-Check on the scene: fire a few shots and compare the line length for big-r vs small-r and heavy vs light balls (top-left box shows the pair).
+Check on the scene: fire a few shots and compare the line length for big-r vs small-r and heavy vs light balls (the HUD's `Следующее ядро` panel shows the pair).
