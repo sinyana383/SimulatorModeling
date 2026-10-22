@@ -5,44 +5,38 @@ public class CannonController : MonoBehaviour
 {
     [SerializeField] private Transform _muzzle;
     [SerializeField] private TrajectoryRenderer _trajectoryRenderer;
-    [SerializeField] private GameObject _projectilePregub;
-    // Что двигаем по WASD/QE. CannonRoot лежит внутри модели пушки, поэтому по умолчанию берём
-    // самый верхний объект иерархии — тогда едет вся пушка, а дуло и линия вместе с ней
-    [SerializeField] private Transform _body;
+    [SerializeField] private GameObject _corePrefab;
 
-    [SerializeField] private float _launchSpeed = 35f;
+    // самый верхний объект иерархии
+    [SerializeField] private Transform _root;
 
-    [Header("Управление")]
-    [SerializeField] private float _moveSpeed = 5f;      // м/с
-    [SerializeField] private float _rotationSpeed = 60f; // градусов в секунду
+
+    [Header("Скорость")]
+    [SerializeField] private float _launchSpeed = 35f;      // м/с
+    [SerializeField] private float _moveSpeed = 5f;         // м/с
+    [SerializeField] private float _rotationSpeed = 60f;    // градусов в секунду
 
     [Header("Границы острова")]
-    // Коллайдер острова. Пушка ездит, только пока он есть под ней. Проверяем именно ЭТОТ коллайдер
-    // (Collider.Raycast), а не любой: снизу ещё есть большая плоскость тумана с коллайдером — по ней ездить нельзя
     [SerializeField] private Collider _ground;
     [SerializeField] private float _edgeMargin = 0.3f; // насколько отступать от края (примерно полразмера пушки)
 
-    [Header("Наклон ствола (R/F или стрелки вверх/вниз)")]
-    // Модель ствола — только для вида; направление выстрела задаёт Muzzle
+    [Header("Вертикальный наклон")]
     [SerializeField] private Transform _barrel;
-    [SerializeField] private float _pitchSpeed = 30f; // градусов в секунду
-    [SerializeField] private float _minPitch = 5f;    // угол над горизонтом, градусы
+    [SerializeField] private float _pitchSpeed = 30f;
+    [SerializeField] private float _minPitch = 5f;
     [SerializeField] private float _maxPitch = 80f;
-    [SerializeField] private float _pitch;            // текущий угол (берётся из поворота Muzzle при старте)
+    [SerializeField] private float _curPitch;
 
     private Quaternion _barrelStartRotation;
     private float _startPitch;
-    private float _heightAboveGround; // на сколько пушка выше поверхности острова (запоминаем на старте)
+    private float _heightAboveGround;
 
-    [Header("Диапазоны снаряда")]
+    [Header("Параметры ядра")]
     [SerializeField] private float _minMass = 2f;      // кг
     [SerializeField] private float _maxMass = 6f;
     [SerializeField] private float _minRadius = 0.1f;  // м
     [SerializeField] private float _maxRadius = 0.2f;
-
-    // Масса и радиус СЛЕДУЮЩЕГО выстрела — состояние пушки. Кубик бросаем один раз (в Start и после
-    // выстрела), а потом одни и те же значения идут и в линию, и в ядро. SerializeField — чтобы
-    // видеть их в инспекторе (менять руками не нужно, они перезапишутся после выстрела)
+    
     [Header("Следующий снаряд")]
     [SerializeField] private float _nextMass;
     [SerializeField] private float _nextRadius;
@@ -53,21 +47,20 @@ public class CannonController : MonoBehaviour
     // Для интерфейса (GameHud)
     public float NextMass => _nextMass;
     public float NextRadius => _nextRadius;
-    public float Pitch => _pitch;
+    public float CurPitch => _curPitch;
 
     private void Awake()
     {
         if (_trajectoryRenderer == null)
             _trajectoryRenderer = GetComponent<TrajectoryRenderer>();
 
-        if (_body == null)
-            _body = transform.root;
-
-        // Угол над горизонтом = -X дула: в Unity поворот по X с минусом поднимает forward вверх.
-        // DeltaAngle переводит 317° в -43°, поэтому получаем 43°
+        if (_root == null)
+            _root = transform.root; // самый верхний объект иерархии
+        
+        // DeltaAngle a value between -179 and 180, in degrees
         if (_muzzle != null)
-            _pitch = -Mathf.DeltaAngle(0f, _muzzle.localEulerAngles.x);
-        _startPitch = _pitch;
+            _curPitch = -Mathf.DeltaAngle(0f, _muzzle.localEulerAngles.x);
+        _startPitch = _curPitch;
 
         if (_barrel != null)
             _barrelStartRotation = _barrel.localRotation;
@@ -77,9 +70,9 @@ public class CannonController : MonoBehaviour
     {
         RollNextProjectile();
 
-        // Пушка будет ехать по рельефу острова, сохраняя ту же высоту над поверхностью, что и сейчас
-        if (_ground != null && TryGetGroundHeight(_body.position, out float groundY))
-            _heightAboveGround = _body.position.y - groundY;
+        // пушка сохраняет стартовую высоту
+        if (_ground != null && TryGetGroundHeight(_root.position, out float groundY))
+            _heightAboveGround = _root.position.y - groundY;
     }
 
     private void Update()
@@ -102,7 +95,7 @@ public class CannonController : MonoBehaviour
         Keyboard keyboard = Keyboard.current;
         if (keyboard == null) return;
 
-        // isPressed (а не wasPressedThisFrame) — движение длится, пока клавиша зажата
+        // длится, пока клавиша зажата
         Vector3 move = Vector3.zero;
         if (keyboard.wKey.isPressed) move.z += 1f;
         if (keyboard.sKey.isPressed) move.z -= 1f;
@@ -113,12 +106,11 @@ public class CannonController : MonoBehaviour
         if (keyboard.eKey.isPressed) turn += 1f;
         if (keyboard.qKey.isPressed) turn -= 1f;
 
-        // Движение по осям X и Z мира, умножаем на deltaTime, чтобы скорость не зависела от fps
+        // Движение по осям X и Z
         Vector3 delta = move * (_moveSpeed * Time.deltaTime);
         if (delta != Vector3.zero)
         {
-            // Если по диагонали нельзя (упёрлись в край) — пробуем по одной оси: пушка «скользит» вдоль края,
-            // а не застревает
+            // скользит вдоль края, если уперлась
             if (!TryMove(delta))
             {
                 if (!TryMove(new Vector3(delta.x, 0f, 0f)))
@@ -126,19 +118,19 @@ public class CannonController : MonoBehaviour
             }
         }
 
-        _body.Rotate(Vector3.up, turn * _rotationSpeed * Time.deltaTime, Space.World);
+        _root.Rotate(Vector3.up, turn * _rotationSpeed * Time.deltaTime, Space.World);
     }
 
     private bool TryMove(Vector3 delta)
     {
         if (delta == Vector3.zero) return false;
 
-        Vector3 newPosition = _body.position + delta;
+        Vector3 newPosition = _root.position + delta;
 
-        // Коллайдер острова не задан — границ нет
+        // границ нет
         if (_ground == null)
         {
-            _body.position = newPosition;
+            _root.position = newPosition;
             return true;
         }
 
@@ -146,12 +138,11 @@ public class CannonController : MonoBehaviour
             return false;
 
         newPosition.y = groundY + _heightAboveGround; // едем по рельефу
-        _body.position = newPosition;
+        _root.position = newPosition;
         return true;
     }
 
-    // Остров под центром пушки и под четырьмя точками вокруг него на расстоянии _edgeMargin.
-    // Так пушка не свешивается за край, даже если её центр ещё над островом
+    // Остров под центром пушки и под четырьмя точками вокруг него на расстоянии _edgeMargin
     private bool IsInsideIsland(Vector3 center, out float groundY)
     {
         if (!TryGetGroundHeight(center, out groundY))
@@ -172,7 +163,7 @@ public class CannonController : MonoBehaviour
         return true;
     }
 
-    // Луч сверху вниз только по коллайдеру острова. Попали — под точкой остров, hit.point.y — его высота
+    // hit.point.y — высота острова
     private bool TryGetGroundHeight(Vector3 point, out float groundY)
     {
         Ray ray = new Ray(new Vector3(point.x, point.y + 20f, point.z), Vector3.down);
@@ -196,44 +187,38 @@ public class CannonController : MonoBehaviour
         if (keyboard.fKey.isPressed || keyboard.downArrowKey.isPressed) pitchInput -= 1f;
         if (pitchInput == 0f) return;
 
-        _pitch = Mathf.Clamp(_pitch + pitchInput * _pitchSpeed * Time.deltaTime, _minPitch, _maxPitch);
+        _curPitch = Mathf.Clamp(_curPitch + pitchInput * _pitchSpeed * Time.deltaTime, _minPitch, _maxPitch);
         ApplyPitch();
     }
 
     private void ApplyPitch()
     {
-        // Поворачиваем дуло вокруг его локальной оси X. Поворот вокруг Y делает _body (Q/E),
-        // а дуло — его потомок, поэтому оба поворота складываются сами
-        _muzzle.localRotation = Quaternion.Euler(-_pitch, 0f, 0f);
+        _muzzle.localRotation = Quaternion.Euler(-_curPitch, 0f, 0f);
 
-        // Модель ствола поворачиваем на столько же, на сколько угол изменился с начала игры.
-        // Ось — «вправо» родителя ствола (у нас это сама пушка), чтобы наклон шёл вверх-вниз при любом повороте Q/E
+        // Модель ствола поворачиваем на столько же
         if (_barrel != null)
-            _barrel.localRotation = Quaternion.AngleAxis(_startPitch - _pitch, Vector3.right) * _barrelStartRotation;
+            _barrel.localRotation = Quaternion.AngleAxis(_startPitch - _curPitch, Vector3.right) * _barrelStartRotation;
     }
 
     private void HandleFireInput()
     {
         Keyboard keyboard = Keyboard.current;
         if (keyboard == null) return;
-
-        // Выстрел — разовое событие, поэтому здесь wasPressedThisFrame
+        
         if (keyboard.spaceKey.wasPressedThisFrame)
             Fire();
     }
 
     private void Fire()
     {
-        if (_projectilePregub == null || _muzzle == null) return;
+        if (_corePrefab == null || _muzzle == null) return;
 
         Vector3 initialVelocity = _muzzle.forward * _launchSpeed;
-
-        // Перерисовываем превью для текущего положения дула (пушка могла сдвинуться в этом кадре)
-        // и оставляем его копию — с ней будет сравниваться красный след ядра
+        
         _trajectoryRenderer.Draw(_muzzle.position, initialVelocity, _nextMass, _nextRadius);
         _trajectoryRenderer.LeavePreviewCopy();
 
-        GameObject core = Instantiate(_projectilePregub, _muzzle.position, Quaternion.identity);
+        GameObject core = Instantiate(_corePrefab, _muzzle.position, Quaternion.identity);
 
         // Те же _nextMass и _nextRadius, по которым сейчас нарисована линия.
         // Параметры воздуха общие и берутся у рендерера

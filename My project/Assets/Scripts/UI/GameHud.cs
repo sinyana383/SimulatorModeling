@@ -39,6 +39,6 @@ public class GameHud : MonoBehaviour
         return "<b>Следующее ядро</b>\n" +
                $"Масса: {_cannon.NextMass:F2} кг\n" +
                $"Радиус: {_cannon.NextRadius:F3} м\n" +
-               $"Угол ствола: {_cannon.Pitch:F0}°";
+               $"Угол ствола: {_cannon.CurPitch:F0}°";
     }
 }
