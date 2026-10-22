@@ -128,6 +128,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::QuadraticDrag
   _lifetime: 20
+  _mass: 1
+  _radius: 0.1
+  _dragCoefficient: 0.47
+  _airDensity: 1.225
+  _wind: {x: 0, y: 0, z: 0}
 --- !u!54 &-3596869322484327520
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -168,6 +173,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ProjectileHit
   destroyOnBalloonHit: 1
+  destroyOnAnyHit: 1
 --- !u!114 &7007221043754845588
 MonoBehaviour:
   m_ObjectHideFlags: 0

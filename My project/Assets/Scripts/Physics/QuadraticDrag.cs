@@ -7,16 +7,17 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody))]
 public class QuadraticDrag : MonoBehaviour
 {
-    [SerializeField] private float _lifetime = 20f; // чтобы промахнувшиеся ядра не копились и не обрезали линию
+    [SerializeField] private float _lifetime = 20f;
 
-    private float _mass = 1f;
-    private float _radius = 0.1f;
-    private float _dragCoefficient = 0.47f;
-    private float _airDensity = 1.225f;        // кг/м^3
-    private Vector3 _wind = Vector3.zero;
+    [Header("Физика воздуха")]
+    [SerializeField] private float _mass = 1f;                   // кг
+    [SerializeField] private float _radius = 0.1f;               // м
+    [SerializeField] private float _dragCoefficient = 0.47f;     // сфера
+    [SerializeField] private float _airDensity = 1.225f;         // кг/м^3
+    [SerializeField] private Vector3 _wind = Vector3.zero;       // м/c
+
     private Rigidbody _rigidbody;
     private float _area;
-
     public float Mass => _mass;
     public float Radius => _radius;
 
