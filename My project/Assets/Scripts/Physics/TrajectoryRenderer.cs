@@ -20,7 +20,13 @@ public class TrajectoryRenderer : MonoBehaviour
     // параметры воздуха отсюда передаёт ядру, у линии и ядра они одинаковые
     public float DragCoefficient => _dragCoefficient;
     public float AirDensity => _airDensity;
-    public Vector3 Wind => _wind;
+    // Ветер можно менять из интерфейса (GameHud). Ядро получает ветер в момент выстрела, поэтому
+    // новое значение действует на линию сразу, а на ядра — начиная со следующего выстрела
+    public Vector3 Wind
+    {
+        get => _wind;
+        set => _wind = value;
+    }
 
     private void Awake()
     {

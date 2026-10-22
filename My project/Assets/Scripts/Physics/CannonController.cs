@@ -36,18 +36,26 @@ public class CannonController : MonoBehaviour
     [SerializeField] private float _maxMass = 6f;
     [SerializeField] private float _minRadius = 0.1f;  // м
     [SerializeField] private float _maxRadius = 0.2f;
-    
+    // true — каждый раз случайные m и r из диапазонов выше (как в задании),
+    // false — игрок задаёт их сам (ползунки в интерфейсе), и после выстрела они не меняются
+    [SerializeField] private bool _randomProjectile = true;
+    [SerializeField] private float _manualMass = 3f;
+    [SerializeField] private float _manualRadius = 0.15f;
+
     [Header("Следующий снаряд")]
     [SerializeField] private float _nextMass;
     [SerializeField] private float _nextRadius;
 
     private int _shotsCount;
+    private float _predictedRange; // по горизонтали от дула до конца линии превью
 
     public int ShotsCount => _shotsCount;
     // Для интерфейса (GameHud)
     public float NextMass => _nextMass;
     public float NextRadius => _nextRadius;
     public float CurPitch => _curPitch;
+    public bool IsRandomProjectile => _randomProjectile;
+    public float PredictedRange => _predictedRange;
 
     private void Awake()
     {
@@ -68,7 +76,7 @@ public class CannonController : MonoBehaviour
 
     private void Start()
     {
-        RandomNextProjectile();
+        ChooseNextProjectile();
 
         // пушка сохраняет стартовую высоту
         if (_ground != null && TryGetGroundHeight(_root.position, out float groundY))
@@ -84,10 +92,42 @@ public class CannonController : MonoBehaviour
         UpdateTrajectory();
     }
 
+    // Пара (m, r) для следующего ядра: случайная или заданная игроком
+    private void ChooseNextProjectile()
+    {
+        if (_randomProjectile)
+            RandomNextProjectile();
+        else
+        {
+            _nextMass = _manualMass;
+            _nextRadius = _manualRadius;
+        }
+    }
+
     private void RandomNextProjectile()
     {
         _nextMass = Random.Range(_minMass, _maxMass);
         _nextRadius = Random.Range(_minRadius, _maxRadius);
+    }
+
+    // Вызывается из интерфейса (галочка «Случайные m и r»)
+    public void SetRandomProjectile(bool random)
+    {
+        _randomProjectile = random;
+        ChooseNextProjectile(); // линия перестроится в UpdateTrajectory этого же кадра
+    }
+
+    // Вызываются из интерфейса (ползунки). В случайном режиме значения запоминаются, но не применяются
+    public void SetManualMass(float mass)
+    {
+        _manualMass = Mathf.Max(0.001f, mass);
+        if (!_randomProjectile) _nextMass = _manualMass;
+    }
+
+    public void SetManualRadius(float radius)
+    {
+        _manualRadius = Mathf.Max(0.001f, radius);
+        if (!_randomProjectile) _nextRadius = _manualRadius;
     }
 
     private void HandleMovementInput()
@@ -226,10 +266,9 @@ public class CannonController : MonoBehaviour
             _trajectoryRenderer.AirDensity, _trajectoryRenderer.Wind, initialVelocity);
 
         _shotsCount++;
-        Debug.Log($"Выстрел #{_shotsCount}: m = {_nextMass:F2} кг, r = {_nextRadius:F3} м");
-
-        // Новая пара для следующего ядра; линия перестроится под неё в UpdateTrajectory этого же кадра
-        RandomNextProjectile();
+        // Debug.Log($"Выстрел #{_shotsCount}: m = {_nextMass:F2} кг, r = {_nextRadius:F3} м");
+        
+        ChooseNextProjectile();
     }
 
     private void UpdateTrajectory()
@@ -237,6 +276,11 @@ public class CannonController : MonoBehaviour
         if (_muzzle == null || _trajectoryRenderer == null) return;
 
         Vector3 initialVelocity = _muzzle.forward * _launchSpeed;
-        _trajectoryRenderer.Draw(_muzzle.position, initialVelocity, _nextMass, _nextRadius);
+        Vector3 end = _trajectoryRenderer.Draw(_muzzle.position, initialVelocity, _nextMass, _nextRadius);
+
+        // Дальность — расстояние по земле (без высоты) от дула до конца линии. Показывается в интерфейсе
+        Vector3 flat = end - _muzzle.position;
+        flat.y = 0f;
+        _predictedRange = flat.magnitude;
     }
 }

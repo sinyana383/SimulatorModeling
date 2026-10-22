@@ -10,13 +10,13 @@ Scene: `Assets/Scenes/SampleScene.unity`. Tick each box yourself in Unity.
 - [ ] Play: **W/A/S/D** moves the whole cannon along X/Z, **Q/E** turns it around Y.
 - [ ] The cannon **can't leave the flying island**: a move is allowed only if the island collider (`Ground` = `island/mesh1`) is under the cannon's centre and under 4 points `Edge Margin` = 0.3 m around it; at the edge it slides along it. It also follows the island's relief (keeps its start height above the surface). **[auto]** driving 8 m in 6 directions: stopped at the edge every time, island still under it (e.g. x = −1.2 … 2.1, z = −1.9 … 1.5).
 - [ ] The line starts at the muzzle and moves/turns with the cannon. **[auto]** after moving (3, 0, 2) and turning 30°: line start == muzzle position, line direction turned by 30°.
-- [ ] **R/F** (or **↑/↓**) raises/lowers the barrel (rotation around X), 5°–80°, 30°/s; the start angle is 43°. The current angle shows in the HUD's bottom-left panel (`Угол ствола: …°`). The Muzzle turns (it sets the firing direction) and so does the barrel model (`Barrel` field = the `Cannon` mesh inside the cannon), and the line rebuilds right away. **[auto]** at 15° / 43° / 70°: muzzle angle exactly as set, red path == preview at every point (0.0000 m). Example pair: arc peak 4 m / 18 m / 35 m.
+- [ ] **R/F** (or **↑/↓**) raises/lowers the barrel (rotation around X), 5°–80°, 30°/s; the start angle is 43°. The Muzzle turns (it sets the firing direction) and so does the barrel model (`Barrel` field = the `Cannon` mesh inside the cannon), and the line rebuilds right away. **[auto]** at 15° / 43° / 70°: muzzle angle exactly as set, red path == preview at every point (0.0000 m). Example pair: arc peak 4 m / 18 m / 35 m.
 - [ ] **Space** fires.
 
 ## 2. Random mass and radius per shot
 - [ ] Ranges on CannonController: mass 2–6 kg, radius 0.1–0.2 m.
 - [ ] One pair (`Next Mass`, `Next Radius`) is rolled in `Start` and after every shot — the same values go to `TrajectoryRenderer.Draw` **and** `QuadraticDrag.SetPhysicalParams` (see `CannonController.Fire` / `UpdateTrajectory`).
-- [ ] After each shot the HUD's bottom-left panel (`Следующее ядро`) shows a new pair and the line changes immediately. The Console logs `Выстрел #N: m = …, r = …`. **[auto]** 6 shots → 6 different pairs; the ball got exactly the pair the line was drawn with.
+- [ ] After each shot the HUD's bottom-left panel (`Ядро`: `m = …`, `r = …`, in random mode) shows a new pair and the line changes immediately. The Console logs `Выстрел #N: m = …, r = …`. **[auto]** 6 shots → 6 different pairs; the ball got exactly the pair the line was drawn with.
 - [ ] Cannonball scale = 2r, collision mode ContinuousDynamic. **[auto]**
 - [ ] The cannonball **is destroyed after any collision** (ground, balloon, anything): `Destroy On Any Hit` in `ProjectileHit` on the `core` prefab. The hit still counts, because the balloon gets its collision in the same physics step and `Destroy` only happens at the end of the frame. Old cannonballs no longer lie on the ground cutting the preview. **[auto]** the ball hit the ground at ~86 m and was gone on the next frame.
 
@@ -27,7 +27,7 @@ Scene: `Assets/Scenes/SampleScene.unity`. Tick each box yourself in Unity.
 - [ ] The cannonball lands at the end of the line (≤ 1 m). **[auto]** 6 shots, landing points 80–105 m, error 0.00 m every time.
 - [ ] Preview uses `Time.fixedDeltaTime` and the same drag formula as `QuadraticDrag.FixedUpdate`.
 - [ ] Line is cut by SphereCast with the ball's radius (stops on ground / targets).
-- [ ] Optional: set `Wind` on TrajectoryRenderer (e.g. (5, 0, 0)) — line bends, ball still lands at its end (ball gets the same wind via `SetPhysicalParams`).
+- [ ] **Wind**: the `Ветер, м/с` sliders X/Y/Z (−15…+15) in the HUD set `TrajectoryRenderer.Wind`; the line bends at once and each new ball gets the same wind via `SetPhysicalParams`. **[auto]** X = 8 m/s → landing point moved 9.6 m sideways, red path == preview at every point (0.0000 m).
 
 ## 4. Flying targets (TargetSpawner)
 - [ ] `TargetSpawner` → `Cannon` field = the Cannon. Distances are measured from the cannon's **start** position along the spawner's forward (+Z), so the zones stay put while the cannon drives.
@@ -61,10 +61,11 @@ Scene: `Assets/Scenes/SampleScene.unity`. Tick each box yourself in Unity.
 - [ ] Hit = a collision with an object that has `QuadraticDrag`; ground and other objects don't count.
 - [ ] One target counts once (`_isHit` flag), even if the ball touches it for several frames. **[auto]** 400 physics steps after the hit → hits = 1.
 - [ ] A hit balloon **explodes**: the `VFX/FX_Explosion_A_1_air` effect plays at its position scaled to the balloon's radius (`Explosion Scale Per Radius` = 1.6) and slowed down (`Explosion Speed` = 0.4 → the particles play 2.5× slower), and the balloon is removed at once. The effect object deletes itself when its particles finish. **[auto]** explosion spawned at the target's position, hits 0 → 1, balloon gone.
-- [ ] **HUD** (Canvas `HUD` in the scene, visible in Edit mode too; `GameHud` script fills in the numbers during play):
+- [ ] **HUD** (Canvas `Canvas` + `EventSystem` in the scene, visible in Edit mode too; `GameHud` script fills in the numbers during play):
   - top-left `ScorePanel`: **СЧЁТ** (hits) and **Точность** %;
   - top-right `ControlsPanel`: WASD, Q/E, R/F, Пробел, Мышь — вращение камеры, Колёсико — зум (fixed text, edit it right in the scene);
-  - bottom-left `StatsPanel`: next cannonball's mass, radius and the barrel angle.
+  - bottom-left `ProjectilePanel` (**interactive**): checkbox **Случайные m и r** (on = random pair every shot, as the task requires; off = you set m 1–10 kg and r 0.05–0.4 m with the sliders and the pair stays after each shot); **Дальность по превью** (ground distance from the muzzle to the end of the line); wind sliders X/Y/Z. To use the sliders press **Esc** (frees the cursor), then click back in the game to return to the camera. Clicks on the panel don't capture the cursor, and a slider loses focus after you release the mouse (so arrows/Space keep controlling the cannon).
+  **[auto]** manual m = 3 kg: r = 0.15 → range 78.5 m, r = 0.30 → 40.7 m (×0.52), which answers analysis question 1. The pair didn't change after a shot; switching back to random locks the sliders and shows the random pair.
   **[auto]** after 1 hit with 1 shot: `СЧЁТ: 1`, `Точность: 100%`; bottom panel shows the next ball's mass, radius and barrel angle.
 
 ## Scene changes made for this assignment
@@ -82,4 +83,4 @@ Scene: `Assets/Scenes/SampleScene.unity`. Tick each box yourself in Unity.
 2. **m × 2** (r the same): drag force **doesn't change** (depends on ρ, Cd, A, v); drag acceleration Fd/m → **×½** → range is longer. Gravity force mg doubles, but its acceleration is still g. In a vacuum the only acceleration is g for every mass, so mass doesn't affect range.
 3. **Same material:** m ∝ r³, A ∝ r² → drag acceleration ∝ r²/r³ = 1/r → the **small** ball is slowed ("blown") more.
 
-Check on the scene: fire a few shots and compare the line length for big-r vs small-r and heavy vs light balls (the HUD's `Следующее ядро` panel shows the pair).
+Check on the scene: untick **Случайные m и r**, set m and r with the sliders and read **Дальность по превью**. Q1: r ×2 (m = 3) → 78.5 → 40.7 m. Q2: m ×2 with the same r → the range grows. Q3: compare small and big balls of the same material (m ∝ r³).

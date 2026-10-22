@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 // Камера от третьего лица: летает по сфере вокруг пушки.
@@ -99,10 +100,13 @@ public class ThirdPersonCamera : MonoBehaviour
         Mouse mouse = Mouse.current;
         if (mouse == null) return;
 
+        // Курсор над интерфейсом (ползунки, галочка) — клик должен попасть в них, а не захватить курсор
+        bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+
         Keyboard keyboard = Keyboard.current;
         if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
             LockCursor(false);
-        else if (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame)
+        else if (!overUi && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame))
             LockCursor(true);
 
         // Крутим, только пока курсор захвачен — иначе камера вертелась бы, когда тянешься мышью к редактору
@@ -116,7 +120,7 @@ public class ThirdPersonCamera : MonoBehaviour
         // Величина прокрутки зависит от ОС и мыши (бывает 1, бывает 120 за щелчок), поэтому берём только знак.
         // Умножение (а не прибавление) делает зум одинаково плавным и вблизи, и вдали
         float scroll = mouse.scroll.ReadValue().y;
-        if (scroll != 0f)
+        if (scroll != 0f && !overUi)
         {
             _distance *= 1f - Mathf.Sign(scroll) * _zoomStep;
             _distance = Mathf.Clamp(_distance, _minDistance, _maxDistance);
