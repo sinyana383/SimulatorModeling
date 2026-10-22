@@ -4,20 +4,20 @@ using UnityEngine;
 public class TrajectoryRenderer : MonoBehaviour
 {
     [Header("Отрисовка")]
-    [SerializeField] private int _pointsCount = 400; // одна точка = один физический шаг, 400 * 0.02 = 8 сек полета
+    [SerializeField] private int _pointsCount = 400; // 400 * 0.02(default Time.fixedDeltaTime) = 8 сек полета
     [SerializeField] private float _widthLine = 0.2f;
     [SerializeField] private Color _lineColor = new Color(0.15f, 0.35f, 1f); // синий — виден на светлом тумане
-    [SerializeField] private float _previewCopyLifetime = 20f; // сколько живёт копия превью, оставленная выстрелом
+    [SerializeField] private float _previewCopyLifetime = 10f; // сколько живёт копия превью, оставленная выстрелом
 
     [Header("Физика воздуха")]
-    [SerializeField] private float _dragCoefficient = 0.47f; // сфера
-    [SerializeField] private float _airDensity = 1.225f;     // кг/м^3
+    [SerializeField] private float _dragCoefficient = 0.47f; // сфера, аэродин. сопротив
+    [SerializeField] private float _airDensity = 1.225f;     // кг/м^3, плотность воздуха на уровне моря
     [SerializeField] private Vector3 _wind = Vector3.zero;   // м/с
 
     private LineRenderer _line;
-    private Vector3[] _points; // выделяем один раз, чтобы не создавать мусор каждый кадр
+    private Vector3[] _points;
 
-    // Пушка читает параметры воздуха отсюда и передаёт ядру — так у линии и ядра они одинаковые
+    // параметры воздуха отсюда передаёт ядру, у линии и ядра они одинаковые
     public float DragCoefficient => _dragCoefficient;
     public float AirDensity => _airDensity;
     public Vector3 Wind => _wind;
@@ -29,7 +29,7 @@ public class TrajectoryRenderer : MonoBehaviour
         _line.useWorldSpace = true;
         _line.startWidth = _widthLine;
         _line.endWidth = _widthLine;
-        // Прозрачный шейдер без записи глубины (как в методичке): тогда красный след ядра,
+        // Прозрачный шейдер без записи глубины тогда красный след ядра,
         // который лежит ровно на этой линии, рисуется поверх неё целиком, а не «пунктиром»
         _line.material = new Material(Shader.Find("Sprites/Default"));
         // Плоскости тумана (FogDown/FogUp) тоже прозрачные и в той же очереди 3000 — Unity мог рисовать туман
@@ -42,11 +42,10 @@ public class TrajectoryRenderer : MonoBehaviour
         _points = new Vector3[_pointsCount];
     }
 
-    // Рисует траекторию до первого столкновения и возвращает последнюю точку (точку падения)
+    // Рисует траекторию до первого столкновения и возвращает последнюю точку
     public Vector3 Draw(Vector3 startPos, Vector3 startVelocity, float mass, float radius)
     {
-        // Шаг такой же, как у Rigidbody (FixedUpdate). При другом шаге ошибки метода Эйлера
-        // у превью и у физики будут разными, и ядро упадёт не в конец линии
+        // Шаг такой же, как у Rigidbody (FixedUpdate)
         float dt = Time.fixedDeltaTime;
         float area = Mathf.PI * radius * radius;
         Vector3 position = startPos;
@@ -64,12 +63,11 @@ public class TrajectoryRenderer : MonoBehaviour
                 ? (-0.5f * _airDensity * _dragCoefficient * area * speed) * vRel
                 : Vector3.zero;
 
-            // Эйлер в том же порядке, что у PhysX: сначала скорость, потом позиция по новой скорости
+            // delta vel = a * delta time; a = F / m
             velocity += (Physics.gravity + drag / mass) * dt;
             Vector3 step = velocity * dt;
 
-            // Проверяем отрезок до следующей точки сферой радиуса ядра — так учитывается его размер.
-            // Триггеры полёту не мешают, поэтому их игнорируем
+            // Проверка не наткнулось ли ядро на коллайдер
             if (Physics.SphereCast(position, radius, step.normalized, out RaycastHit hit, step.magnitude,
                     ~0, QueryTriggerInteraction.Ignore))
             {
@@ -87,8 +85,7 @@ public class TrajectoryRenderer : MonoBehaviour
         return _points[count - 1];
     }
 
-    // Оставляет в сцене копию текущей линии. Основное превью сразу перестроится под следующее ядро,
-    // а копия показывает, что было предсказано для ядра, которое только что вылетело
+    // оставляет копию линии после запуска ядра
     public void LeavePreviewCopy()
     {
         GameObject copyObject = new GameObject("PreviewCopy");
@@ -97,7 +94,7 @@ public class TrajectoryRenderer : MonoBehaviour
         copy.startWidth = _widthLine;
         copy.endWidth = _widthLine;
         copy.sharedMaterial = _line.sharedMaterial;
-        // Чуть прозрачнее основного превью — чтобы отличать «предсказание для улетевшего ядра» от текущего
+        // Чуть прозрачнее основной линии
         Color copyColor = _lineColor;
         copyColor.a = 0.6f;
         copy.startColor = copyColor;

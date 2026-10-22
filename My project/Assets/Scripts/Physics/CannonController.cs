@@ -68,7 +68,7 @@ public class CannonController : MonoBehaviour
 
     private void Start()
     {
-        RollNextProjectile();
+        RandomNextProjectile();
 
         // пушка сохраняет стартовую высоту
         if (_ground != null && TryGetGroundHeight(_root.position, out float groundY))
@@ -84,7 +84,7 @@ public class CannonController : MonoBehaviour
         UpdateTrajectory();
     }
 
-    private void RollNextProjectile()
+    private void RandomNextProjectile()
     {
         _nextMass = Random.Range(_minMass, _maxMass);
         _nextRadius = Random.Range(_minRadius, _maxRadius);
@@ -219,9 +219,8 @@ public class CannonController : MonoBehaviour
         _trajectoryRenderer.LeavePreviewCopy();
 
         GameObject core = Instantiate(_corePrefab, _muzzle.position, Quaternion.identity);
-
-        // Те же _nextMass и _nextRadius, по которым сейчас нарисована линия.
-        // Параметры воздуха общие и берутся у рендерера
+        
+        // Параметры воздуха общие и берутся у _trajectoryRenderer
         QuadraticDrag drag = core.GetComponent<QuadraticDrag>();
         drag.SetPhysicalParams(_nextMass, _nextRadius, _trajectoryRenderer.DragCoefficient,
             _trajectoryRenderer.AirDensity, _trajectoryRenderer.Wind, initialVelocity);
@@ -230,7 +229,7 @@ public class CannonController : MonoBehaviour
         Debug.Log($"Выстрел #{_shotsCount}: m = {_nextMass:F2} кг, r = {_nextRadius:F3} м");
 
         // Новая пара для следующего ядра; линия перестроится под неё в UpdateTrajectory этого же кадра
-        RollNextProjectile();
+        RandomNextProjectile();
     }
 
     private void UpdateTrajectory()

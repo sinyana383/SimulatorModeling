@@ -33,11 +33,12 @@ public class QuadraticDrag : MonoBehaviour
 
     private void FixedUpdate()
     {
-        // Сопротивление зависит от скорости относительно воздуха, а не относительно земли
+        // скорость относительно воздуха
         Vector3 vRel = _rigidbody.linearVelocity - _wind;
         float speed = vRel.magnitude;
 
         if (speed < 1e-6f) return;
+        // F = 0.5 * (плотность воздуха * аэродин. сопротив * площадь сечения * скорость относ воздуха ^ 2)
         Vector3 drag = -0.5f * _airDensity * _dragCoefficient * _area * speed * vRel;
         _rigidbody.AddForce(drag, ForceMode.Force);
     }
@@ -50,14 +51,13 @@ public class QuadraticDrag : MonoBehaviour
         _airDensity = Math.Max(0f, rho);
         _wind = wind;
 
-        // Диаметр сферы-примитива равен 1, поэтому масштаб 2r даёт коллайдеру радиус r
-        // (тот же радиус, которым SphereCast в превью проверяет столкновения)
+        // LocalScale как бы берет диаметр
         transform.localScale = Vector3.one * (2f * _radius);
 
         _rigidbody.mass = _mass;
-        _rigidbody.linearDamping = 0f; // встроенное сопротивление Unity выключаем — у нас своё
+        _rigidbody.linearDamping = 0f; // встроенное сопротивление Unity выключаем
         _rigidbody.useGravity = true;
-        // Быстрое ядро иначе может «перепрыгнуть» тонкий коллайдер между двумя физическими шагами
+        // чтобы быстрое ядро не пролетело коллайдер
         _rigidbody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         _rigidbody.linearVelocity = initialVelocity;
         _area = Mathf.PI * _radius * _radius;
