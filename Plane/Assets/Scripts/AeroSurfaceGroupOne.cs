@@ -13,6 +13,14 @@ public class AeroSurfaceGroupOne : MonoBehaviour
 
     [SerializeField] private float _zeroLiftAoa = -3f;
 
+    [SerializeField] private float _stallAngle = 15f;
+
+    private void Awake()
+    {
+        if (_body == null)
+            _body = GetComponentInParent<Rigidbody>();
+    }
+
     private void FixedUpdate()
     {
         Vector3 position = transform.position;
@@ -28,7 +36,7 @@ public class AeroSurfaceGroupOne : MonoBehaviour
         float aoa = AeroMath.AngleOfAttack(transform.InverseTransformDirection(velocity));
         float alpha = aoa - _zeroLiftAoa * Mathf.Deg2Rad;
         
-        float cl = _liftSlope * alpha;
+        float cl = AeroMath.LiftCoefficient(alpha, _liftSlope, _stallAngle * Mathf.Deg2Rad, out _);
         float qS = AeroMath.DynamicPressure(speed) * _area;
         _body.AddForceAtPosition(liftAxis * (qS * cl), position, ForceMode.Force);
         

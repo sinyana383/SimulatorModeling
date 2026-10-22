@@ -9,6 +9,9 @@ public class PlaneControllerGroupOne : MonoBehaviour
 
     private void Awake()
     {
+        if (_body == null)
+            _body = GetComponent<Rigidbody>();
+        
         _body.centerOfMass = _centerOfMass;
         _body.inertiaTensor = _inertiaTensor;
         _body.inertiaTensorRotation = Quaternion.identity;
