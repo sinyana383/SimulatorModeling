@@ -2,10 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Занятие 5. Стабилизатор: «пружина» по углу наклона + «амортизатор» по угловой скорости наклона.
-// Работает в двух сценах: с DroneMixer (моторный дрон) момент идёт через микшер,
-// без него (дрон из занятий 4–5) — сразу на Rigidbody через AddTorque.
-// T включает/выключает стабилизацию — чтобы сравнить поведение
+
 public class DroneAutoLevel : MonoBehaviour
 {
     [SerializeField, Min(0f)] private float returnGain = 8f;
@@ -22,8 +19,7 @@ public class DroneAutoLevel : MonoBehaviour
         mixer = GetComponent<DroneMixer>();
         body = GetComponent<Rigidbody>();
     }
-
-    // Нажатие клавиши (wasPressedThisFrame) читаем в Update: в FixedUpdate его можно пропустить
+    
     private void Update()
     {
         Keyboard keyboard = Keyboard.current;
