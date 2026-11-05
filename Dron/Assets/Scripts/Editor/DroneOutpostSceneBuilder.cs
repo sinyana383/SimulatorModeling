@@ -5,22 +5,65 @@ using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
 // Сцена «Аванпост в пустыне»: меню Tools → Drone → Build DroneOutpost Scene.
-// Берёт DroneGates.unity целиком (дрон, рамки, GateCourse, камера, HUD, ветер, баннер — всё уже настроено)
-// и копирует в DroneOutpost.unity; в копии земля становится песком, а вокруг коридора рамок строится аванпост
-// из Sci-Fi Styled Modular Pack. Рамки остаются на своих местах — их достижимость уже проверена.
-// Всё окружение — дети объекта Outpost: его можно двигать, удалять и дополнять руками
+// Берёт DroneGates.unity целиком (дрон с моделью, GateCourse, камера, HUD, ветер, баннер — всё уже настроено)
+// и копирует в DroneOutpost.unity. В копии прямой коридор рамок заменяется петляющей трассой:
+// слалом вокруг батарей, облёт контейнера, два перекрёстка Corridor_X насквозь, повороты у цилиндров
+// и три зоны ветра (WindArea). Окружение — дети Outpost, рамки — Course, зоны ветра — WindAreas
 public static class DroneOutpostSceneBuilder
 {
     private const string SourcePath = "Assets/Scenes/DroneGates.unity";
     private const string ScenePath = "Assets/Scenes/DroneOutpost.unity";
     private const string Pack = "Assets/Sci-Fi Styled Modular Pack/Prefabs/";
 
-    // Коридор полёта: в этой коробке не должно быть ни одного коллайдера окружения.
-    // Рамка снаружи ±2.75 м, плюс запас на снос ветром; по высоте — с запасом над верхом самой высокой рамки (7 м)
-    private static readonly Bounds FlightCorridor = new Bounds(new Vector3(0f, 4.9f, 50f), new Vector3(8.8f, 9.2f, 110f));
+    // Рамки в Corridor_X меньше обычных (5 × 4): проход перекрёстка 4 м в ширину и 3.62 м в высоту
+    // (пол 0.19, потолок 3.81). Рамка 3.2 × 2.6 с перекладиной 0.15 снаружи 3.5 × 2.9 — помещается с запасом
+    private const float SmallWidth = 3.2f;
+    private const float SmallHeight = 2.6f;
+    private const float SmallBar = 0.15f;
 
-    // z рамок в DroneGates (FirstGateZ = 12, шаг 15) — у каждой по паре «опор»-батарей
-    private static readonly float[] GateZ = { 12f, 27f, 42f, 57f, 72f, 87f };
+    private struct GateSpec
+    {
+        public Vector3 Position;
+        public float Yaw;        // куда смотрит +Z рамки — направление пролёта, градусы
+        public bool Small;       // маленькая рамка внутри Corridor_X
+        public GateSpec(float x, float y, float z, float yaw, bool small = false)
+        {
+            Position = new Vector3(x, y, z);
+            Yaw = yaw;
+            Small = small;
+        }
+    }
+
+    // Трасса (вид сверху: x — вправо, z — вперёд от старта). Центры проёмов на разной высоте
+    private static readonly GateSpec[] Gates =
+    {
+        new GateSpec(0f, 2.5f, 12f, 0f),            // 1: старт, прямо
+        new GateSpec(0f, 3.0f, 28f, 0f),            // 2: за слаломной колонной на линии 1→2
+        new GateSpec(12f, 3.2f, 38f, 50f),          // 3: вправо, за контейнером; зона бокового ветра
+        new GateSpec(16f, 2.0f, 52f, 0f, true),     // 4: вход в первый Corridor_X
+        new GateSpec(16f, 2.0f, 60f, 0f, true),     // 5: выход из него
+        new GateSpec(2f, 2.0f, 80f, -90f, true),    // 6: поворот налево, вход во второй Corridor_X (по оси X)
+        new GateSpec(-4f, 2.0f, 80f, -90f, true),   // 7: выход из него
+        new GateSpec(-14f, 3.5f, 92f, 0f),          // 8: поворот направо; зона бокового ветра
+        new GateSpec(-14f, 3.0f, 106f, 0f),         // 9: финиш; нисходящий поток
+    };
+
+    // Линия «правильного» полёта через все рамки с обходом препятствий — по ней проверяем, что трасса проходима.
+    // Это не подсказка игроку, а проверка из правил: где-то должен существовать свободный путь
+    private static readonly Vector3[] Route =
+    {
+        new Vector3(0f, 2.5f, 0f), new Vector3(0f, 2.5f, 12f),
+        new Vector3(2.6f, 2.8f, 20f),                                 // справа от колонны из батарей
+        new Vector3(0f, 3.0f, 28f),
+        new Vector3(3.0f, 3.1f, 36.5f),                               // слева-сверху мимо контейнера
+        new Vector3(12f, 3.2f, 38f),
+        new Vector3(16f, 2.4f, 45f),                                  // выровняться перед входом в коридор
+        new Vector3(16f, 2.0f, 52f), new Vector3(16f, 2.0f, 56f), new Vector3(16f, 2.0f, 60f),
+        new Vector3(16f, 2.5f, 68f), new Vector3(13f, 2.5f, 76f), new Vector3(9f, 2.2f, 80f),   // поворот у цилиндра
+        new Vector3(2f, 2.0f, 80f), new Vector3(0f, 2.0f, 80f), new Vector3(-4f, 2.0f, 80f),
+        new Vector3(-10f, 2.5f, 80f), new Vector3(-13f, 3.0f, 85f),                            // поворот у цилиндра
+        new Vector3(-14f, 3.5f, 92f), new Vector3(-14f, 3.0f, 106f), new Vector3(-14f, 2.5f, 114f),
+    };
 
     private static Transform root;
 
@@ -51,20 +94,20 @@ public static class DroneOutpostSceneBuilder
 
         MakeDesertGround();
         BuildPads();
-        BuildGatePylons();
-        BuildLeftSide();
-        BuildRightSide();
-        BuildBridge(34.5f);
-        BuildBridge(64.5f);
+        Gate[] gates = BuildCourse();
+        BuildObstacles();
+        BuildCorridors();
+        BuildDecor();
         BuildSilos();
+        BuildWindAreas();
         SetupDesertSky();
 
-        int blocked = CheckFlightCorridor();
+        int blocked = CheckRoute();
         EditorSceneManager.SaveScene(scene);
         AddToBuildSettings();
 
-        Debug.Log($"Сцена {ScenePath} собрана: {root.childCount} объектов окружения, " +
-                  (blocked == 0 ? "коридор полёта свободен" : $"в коридоре полёта {blocked} лишних коллайдеров!"));
+        Debug.Log($"Сцена {ScenePath} собрана: {gates.Length} рамок, {root.childCount} объектов окружения, " +
+                  (blocked == 0 ? "путь через все рамки свободен" : $"на пути {blocked} точек с препятствием ближе 0.7 м!"));
     }
 
     // Белый куб-земля из DroneGates → песок. 1200 м: край земли (600 м) дальше дальности камеры (1000 м по диагонали
@@ -91,70 +134,87 @@ public static class DroneOutpostSceneBuilder
         return sand;
     }
 
-    // Площадка старта под дроном (3 × 3 плитки по 4 м) и площадка посадки за последней рамкой
+    // Площадка старта под дроном (3 × 3 плитки по 4 м) и площадка посадки за финишной рамкой
     private static void BuildPads()
     {
         for (int x = -1; x <= 1; x++)
         for (int z = -1; z <= 1; z++)
         {
             Place("Floors/floor_2", new Vector3(x * 4f, 0f, z * 4f));
-            Place("Floors/floor_5", new Vector3(x * 4f, 0f, 102f + z * 4f));
+            Place("Floors/floor_5", new Vector3(-14f + x * 4f, 0f, 118f + z * 4f));
         }
     }
 
-    // Каждая рамка «висит» между двумя энергобатареями: так рамки выглядят частью базы
-    private static void BuildGatePylons()
+    // Рамки DroneGates (прямой коридор) убираем и ставим трассу; GateCourse получает новый список по порядку
+    private static Gate[] BuildCourse()
     {
-        foreach (float z in GateZ)
+        foreach (Gate old in Object.FindObjectsByType<Gate>()) Object.DestroyImmediate(old.gameObject);
+
+        Transform course = new GameObject("Course").transform;
+        Material material = DroneGatesSceneBuilder.LoadMaterial("gate", new Color(0.9f, 0.9f, 0.9f));
+        Gate[] gates = new Gate[Gates.Length];
+        for (int i = 0; i < Gates.Length; i++)
         {
-            Place("Machines/Battery_medium", new Vector3(-5.5f, 0f, z));
-            Place("Machines/Battery_medium", new Vector3(5.5f, 0f, z));
+            GateSpec spec = Gates[i];
+            gates[i] = spec.Small
+                ? DroneGatesSceneBuilder.CreateFrame(i + 1, spec.Position, spec.Yaw, material, SmallWidth, SmallHeight, SmallBar)
+                : DroneGatesSceneBuilder.CreateFrame(i + 1, spec.Position, spec.Yaw, material, 5f, 4f, 0.25f);
+            gates[i].transform.SetParent(course, true);
+
+            // Обычные рамки «висят» между двумя батареями-опорами (в осях рамки x = ±5.5)
+            if (spec.Small) continue;
+            Quaternion rotation = Quaternion.Euler(0f, spec.Yaw, 0f);
+            Vector3 ground = new Vector3(spec.Position.x, 0f, spec.Position.z);
+            Place("Machines/Battery_medium", ground + rotation * new Vector3(-5.5f, 0f, 0f), spec.Yaw);
+            Place("Machines/Battery_medium", ground + rotation * new Vector3(5.5f, 0f, 0f), spec.Yaw);
         }
+
+        GateCourse gateCourse = Object.FindAnyObjectByType<GateCourse>();
+        SerializedObject serialized = new SerializedObject(gateCourse);
+        DroneGatesSceneBuilder.SetArray(serialized.FindProperty("_gates"), gates);
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        return gates;
     }
 
-    // Слева — жилые модули: перекрёстки коридоров (12 × 12 м) с контейнерами между ними
-    private static void BuildLeftSide()
+    // Препятствия прямо на прямой между рамками — их надо облетать
+    private static void BuildObstacles()
     {
-        Place("Corridors/Corridor_X", new Vector3(-17f, 0f, 20f));
-        Place("Corridors/Corridor_X", new Vector3(-17f, 0f, 48f));
-        Place("Corridors/Corridor_T", new Vector3(-17f, 0f, 76f));
-        Place("Machines/container_big", new Vector3(-10f, 0f, 34f));
-        Place("Machines/container_small", new Vector3(-9f, 0f, 30f));
-        Place("Machines/storage_container_big", new Vector3(-10f, 0f, 62f));
-        Place("Machines/storage_container_small", new Vector3(-10f, 1.1f, 62f));
-    }
+        // Слалом: колонна из двух батарей (7.8 м — не перепрыгнуть) на линии рамок 1 → 2
+        Place("Machines/Battery_medium", new Vector3(0f, 0f, 20f));
+        Place("Machines/Battery_medium", new Vector3(0f, 3.88f, 20f));
+        // Контейнер (3.1 × 3.5 м) на линии рамок 2 → 3
+        Place("Machines/container_big", new Vector3(6f, 0f, 33f), 15f);
 
-    // Справа — техзона: док торпед, конденсатор, генераторы, склад контейнеров, генератор щита
-    private static void BuildRightSide()
-    {
-        Place("Machines/torpedo_docking_station_2_side", new Vector3(15f, 0f, 18f));
-        Place("Machines/Capacitor", new Vector3(13f, 0f, 37f));
-        Place("Machines/generator", new Vector3(10.5f, 0f, 50f));
-        Place("Machines/generator", new Vector3(13.5f, 0f, 50f));
-        Place("Machines/Battery_big", new Vector3(13f, 0f, 62f));
-        Place("Machines/container_big", new Vector3(11f, 0f, 74f));
-        Place("Machines/container_big", new Vector3(14.5f, 0f, 74f));
-        Place("Machines/container_big", new Vector3(11f, 3.1f, 74f), 30f);
-        Place("Machines/shield_generator", new Vector3(14f, 0f, 90f));
-    }
-
-    // Мост над коридором на высоте 10 м: настил из плиток, перила из полустенок, опоры из кубов по краям.
-    // Самая высокая рамка кончается на 7 м, камера сзади-сверху поднимается примерно до 9.5 м — мост выше обоих
-    private static void BuildBridge(float z)
-    {
-        const float deckY = 10f;
-        for (float x = -10f; x <= 10f; x += 4f)
+        // Цилиндры с внутренней стороны поворотов: срежешь угол — врежешься.
+        // Cylinder_16_extended 2 × 2 × 2 м, масштаб (1.5, 3, 1.5) → 3 м в ширину, 6 м в высоту
+        foreach (Vector3 position in new[] { new Vector3(11f, 0f, 70f), new Vector3(-9f, 0f, 86f) })
         {
-            Place("Floors/floor_2", new Vector3(x, deckY, z));
-            // Перила по обоим краям настила; полустенка 4 × 2.2 м, толщина вдоль z
-            Place("Walls/Half walls/decorative_half_wall_1_LOD", new Vector3(x, deckY + 0.2f, z - 2f));
-            Place("Walls/Half walls/decorative_half_wall_1_LOD", new Vector3(x, deckY + 0.2f, z + 2f), 180f);
+            GameObject pillar = Place("Extended Primitives/Cylinder_16_extended", position);
+            pillar.transform.localScale = new Vector3(1.5f, 3f, 1.5f);
         }
+    }
 
-        // Опоры: столбики кубов 2 × 2 × 2 м до низа настила, далеко от коридора (x = ±13)
-        foreach (float x in new[] { -13f, 13f })
-            for (float y = 0f; y < deckY; y += 2f)
-                Place("Extended Primitives/Cube_1x1_extended", new Vector3(x, y, z));
+    // Два перекрёстка коридоров: первый пролетаем вдоль Z, второй — вдоль X
+    private static void BuildCorridors()
+    {
+        Place("Corridors/Corridor_X", new Vector3(16f, 0f, 56f));
+        Place("Corridors/Corridor_X", new Vector3(0f, 0f, 80f));
+    }
+
+    // Остальная база — в стороне от трассы, для вида
+    private static void BuildDecor()
+    {
+        Place("Machines/torpedo_docking_station_2_side", new Vector3(-22f, 0f, 30f));
+        Place("Corridors/Corridor_T", new Vector3(32f, 0f, 16f));
+        Place("Machines/Capacitor", new Vector3(28f, 0f, 40f));
+        Place("Machines/generator", new Vector3(27f, 0f, 70f));
+        Place("Machines/generator", new Vector3(30f, 0f, 70f));
+        Place("Machines/Battery_big", new Vector3(30f, 0f, 90f));
+        Place("Machines/shield_generator", new Vector3(-30f, 0f, 62f));
+        Place("Machines/container_big", new Vector3(-8f, 0f, 48f));
+        Place("Machines/container_small", new Vector3(-5f, 0f, 46f));
+        Place("Machines/storage_container_big", new Vector3(-26f, 0f, 104f));
+        Place("Machines/storage_container_small", new Vector3(-26f, 1.1f, 104f));
     }
 
     // Силосы вдали — как цилиндры в примере пакета, только крупнее: задают масштаб и горизонт
@@ -162,15 +222,51 @@ public static class DroneOutpostSceneBuilder
     {
         Vector3[] positions =
         {
-            new Vector3(-45f, 0f, 30f), new Vector3(-38f, 0f, 70f), new Vector3(-50f, 0f, 110f),
-            new Vector3(40f, 0f, 45f), new Vector3(48f, 0f, 95f), new Vector3(35f, 0f, -20f),
-            new Vector3(-30f, 0f, -25f), new Vector3(10f, 0f, 140f),
+            new Vector3(-45f, 0f, 30f), new Vector3(-38f, 0f, 75f), new Vector3(-50f, 0f, 120f),
+            new Vector3(45f, 0f, 45f), new Vector3(48f, 0f, 100f), new Vector3(35f, 0f, -20f),
+            new Vector3(-30f, 0f, -25f), new Vector3(10f, 0f, 145f),
         };
         foreach (Vector3 position in positions)
         {
             GameObject silo = Place("Extended Primitives/Cylinder_16_extended", position);
             silo.transform.localScale = new Vector3(4f, 7f, 4f); // 8 м в ширину, 14 м в высоту
         }
+    }
+
+    // Три зоны ветра у рамок. Сила подобрана так, чтобы сносило заметно, но пролёт оставался возможным:
+    // боковой ветер 4–4.6 м/с даёт ускорение сноса ≈ ½·ρ·Cd·A·w²/m ≈ 0.9–1.2 м/с² (A = 0.09 м² — бок дрона),
+    // за ~1.6 с в зоне — снос 1.1–1.5 м без поправки, а запас в рамке 5 м — 2.2 м с каждой стороны.
+    // Нисходящий поток 2.5 м/с бьёт в «крышу» (A = 0.36 м²): ≈ 1.4 м/с² вниз — гасится газом (Space даёт +7 м/с²)
+    private static void BuildWindAreas()
+    {
+        Transform areas = new GameObject("WindAreas").transform;
+        CreateWindArea(areas, "CrossWind_Frame3", new Vector3(12f, 3.5f, 38f), new Vector3(8f, 7f, 8f),
+            new Vector3(3f, 0f, -3.5f));
+        CreateWindArea(areas, "CrossWind_Frame8", new Vector3(-14f, 3.5f, 91f), new Vector3(8f, 7f, 10f),
+            new Vector3(4f, 0f, 0f));
+        CreateWindArea(areas, "Downdraft_Frame9", new Vector3(-14f, 4f, 104f), new Vector3(8f, 8f, 8f),
+            new Vector3(0f, -2.5f, 0f));
+    }
+
+    private static void CreateWindArea(Transform parent, string name, Vector3 centre, Vector3 size, Vector3 wind)
+    {
+        GameObject area = new GameObject(name);
+        area.transform.SetParent(parent, false);
+        area.transform.position = centre;
+        BoxCollider box = area.AddComponent<BoxCollider>();
+        box.isTrigger = true;
+        box.size = size;
+
+        // Пылинки зоны — заметнее общих (голубее и плотнее), чтобы зону было видно издалека
+        GameObject particles = new GameObject("Streaks");
+        particles.transform.SetParent(area.transform, false);
+        ParticleSystem streaks = DroneGatesSceneBuilder.SetupWindStreaks(particles, size, new Color(0.35f, 0.6f, 0.95f, 0.7f));
+
+        WindArea windArea = area.AddComponent<WindArea>();
+        SerializedObject serialized = new SerializedObject(windArea);
+        serialized.FindProperty("windVelocity").vector3Value = wind;
+        serialized.FindProperty("streaks").objectReferenceValue = streaks;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
     }
 
     // Небо пустыни без шва (правило: дымка земли и горизонт одного цвета).
@@ -247,20 +343,43 @@ public static class DroneOutpostSceneBuilder
         return horizon;
     }
 
-    // Проверка из правил: всё, что игрок должен пролететь, должно быть достижимо — в коридоре нет чужих коллайдеров
-    private static int CheckFlightCorridor()
+    // Проверка из правил: трассу можно пройти. Идём по линии Route шагами 0.25 м и смотрим, нет ли
+    // в радиусе 0.7 м (полкорпуса 0.3 м + запас 0.4 м) чего-то твёрдого, кроме перекладин рамок.
+    // Заодно пишем, сколько точек пути ближе 1.5 м к препятствию — это «тесные» места
+    private static int CheckRoute()
     {
-        // Только что поставленные объекты физика ещё «не видела»: без SyncTransforms bounds у коллайдеров
-        // остаются в начале координат, и проверка была бы неверной
+        // Только что поставленные объекты физика ещё «не видела»: без SyncTransforms коллайдеры стоят в нуле
         Physics.SyncTransforms();
-        int blocked = 0;
-        foreach (Collider collider in root.GetComponentsInChildren<Collider>())
+        int blocked = 0, tight = 0, samples = 0;
+        for (int i = 0; i + 1 < Route.Length; i++)
         {
-            if (!collider.bounds.Intersects(FlightCorridor)) continue;
-            blocked++;
-            Debug.LogWarning($"Коллайдер {collider.name} задевает коридор полёта: {collider.bounds}", collider);
+            float length = Vector3.Distance(Route[i], Route[i + 1]);
+            for (float t = 0f; t < length; t += 0.25f)
+            {
+                Vector3 point = Vector3.Lerp(Route[i], Route[i + 1], t / length);
+                samples++;
+                if (HitsSolid(point, 0.7f))
+                {
+                    blocked++;
+                    Debug.LogWarning($"Путь между точками {i} и {i + 1} упирается в препятствие у {point}");
+                }
+                else if (HitsSolid(point, 1.5f)) tight++;
+            }
         }
+        Debug.Log($"Проверка пути: {samples} точек, свободно в радиусе 0.7 м — {samples - blocked}, " +
+                  $"из них теснее 1.5 м — {tight}");
         return blocked;
+    }
+
+    private static bool HitsSolid(Vector3 point, float radius)
+    {
+        foreach (Collider collider in Physics.OverlapSphere(point, radius, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (collider.GetComponentInParent<Gate>() != null) continue;      // перекладины — часть задачи, не стена
+            if (collider.attachedRigidbody != null) continue;                 // сам дрон
+            return true;
+        }
+        return false;
     }
 
     private static GameObject Place(string prefab, Vector3 position, float yaw = 0f)

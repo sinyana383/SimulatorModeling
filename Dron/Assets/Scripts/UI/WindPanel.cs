@@ -70,9 +70,14 @@ public class WindPanel : MonoBehaviour
         windYLabel.text = $"Y = {windYSlider.value:F1} м/с (вверх)";
         windZLabel.text = $"Z = {windZSlider.value:F1} м/с (вдоль коридора)";
         // Ветер давит на дрон только через сопротивление — без него он ни на что не влияет
-        noteLabel.text = airDrag.WindEnabled && !airDrag.DragEnabled
-            ? "<color=#e44>без сопротивления ветер не действует</color>"
-            : "";
+        Vector3 area = airDrag.AreaWind;
+        bool anyWind = airDrag.WindEnabled || area != Vector3.zero;
+        string note = anyWind && !airDrag.DragEnabled ? "<color=#e44>без сопротивления ветер не действует</color>" : "";
+        // В зоне ветра трассы (WindArea) показываем её ветер — он добавляется к ветру с ползунков
+        if (area != Vector3.zero)
+            note = $"<color=#6cf>Зона ветра: ({area.x:F1}, {area.y:F1}, {area.z:F1}) м/с</color>" +
+                   (note.Length > 0 ? "\n" + note : "");
+        noteLabel.text = note;
 
         ReleaseUiFocus();
     }

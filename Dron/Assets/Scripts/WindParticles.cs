@@ -25,7 +25,8 @@ public class WindParticles : MonoBehaviour
 
         if (follow != null) transform.position = follow.position;
 
-        Vector3 wind = airDrag.WindEnabled ? airDrag.CurrentWind : Vector3.zero;
+        // Только общий ветер с панели: у зон ветра (WindArea) свои пылинки внутри зоны
+        Vector3 wind = airDrag.GlobalWind;
 
         // Velocity over Lifetime в мировых осях меняет скорость и уже летящих частиц — новый ветер подхватывает все сразу
         ParticleSystem.VelocityOverLifetimeModule velocity = particles.velocityOverLifetime;

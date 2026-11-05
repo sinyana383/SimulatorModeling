@@ -135,28 +135,36 @@ public static class DroneGatesSceneBuilder
 
     private static Gate CreateFrame(int number, Vector3 position, Material material)
     {
+        return CreateFrame(number, position, 0f, material, OpeningWidth, OpeningHeight, BarThickness);
+    }
+
+    // Рамка любого размера и поворота (yaw — куда смотрит её +Z, т.е. куда надо пролетать).
+    // Нужна сцене DroneOutpost: там трасса петляет, а внутри Corridor_X стоят рамки поменьше
+    internal static Gate CreateFrame(int number, Vector3 position, float yaw, Material material,
+        float openingWidth, float openingHeight, float barThickness)
+    {
         // Корень рамки: его +Z — направление пролёта, BoxCollider-триггер заполняет проём
         GameObject root = new GameObject($"Frame{number}");
-        root.transform.position = position;
+        root.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
 
         BoxCollider trigger = root.AddComponent<BoxCollider>();
         trigger.isTrigger = true;
-        trigger.size = new Vector3(OpeningWidth, OpeningHeight, TriggerDepth);
+        trigger.size = new Vector3(openingWidth, openingHeight, TriggerDepth);
 
         // Перекладины снаружи проёма; верх и низ шире на две толщины — закрывают углы
-        float sideX = (OpeningWidth + BarThickness) / 2f;
-        float barY = (OpeningHeight + BarThickness) / 2f;
-        float outerWidth = OpeningWidth + 2f * BarThickness;
+        float sideX = (openingWidth + barThickness) / 2f;
+        float barY = (openingHeight + barThickness) / 2f;
+        float outerWidth = openingWidth + 2f * barThickness;
         Renderer[] bars =
         {
             CreateBar(root.transform, "Top", new Vector3(0f, barY, 0f),
-                new Vector3(outerWidth, BarThickness, BarThickness), material),
+                new Vector3(outerWidth, barThickness, barThickness), material),
             CreateBar(root.transform, "Bottom", new Vector3(0f, -barY, 0f),
-                new Vector3(outerWidth, BarThickness, BarThickness), material),
+                new Vector3(outerWidth, barThickness, barThickness), material),
             CreateBar(root.transform, "Left", new Vector3(-sideX, 0f, 0f),
-                new Vector3(BarThickness, OpeningHeight, BarThickness), material),
+                new Vector3(barThickness, openingHeight, barThickness), material),
             CreateBar(root.transform, "Right", new Vector3(sideX, 0f, 0f),
-                new Vector3(BarThickness, OpeningHeight, BarThickness), material),
+                new Vector3(barThickness, openingHeight, barThickness), material),
         };
 
         Gate gate = root.AddComponent<Gate>();
@@ -619,8 +627,22 @@ public static class DroneGatesSceneBuilder
     {
         GameObject particlesObject = new GameObject("WindParticles");
         particlesObject.transform.position = airDrag.transform.position;
-        ParticleSystem particles = particlesObject.AddComponent<ParticleSystem>();
         Undo.RegisterCreatedObjectUndo(particlesObject, "Create WindParticles");
+        // Коробка 24 × 8 × 24 м вокруг дрона: пылинки видны и рядом, и впереди по курсу
+        SetupWindStreaks(particlesObject, new Vector3(24f, 8f, 24f), new Color(0.4f, 0.55f, 0.75f, 0.5f));
+
+        WindParticles windParticles = particlesObject.AddComponent<WindParticles>();
+        SerializedObject serialized = new SerializedObject(windParticles);
+        serialized.FindProperty("airDrag").objectReferenceValue = airDrag;
+        serialized.FindProperty("follow").objectReferenceValue = airDrag.transform;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    // Система «пылинок-чёрточек» в коробке boxSize: общий вид для ветра у дрона и для зон ветра (WindArea).
+    // Скорость частиц (Velocity over Lifetime, мировые оси) и плотность задают скрипты во время игры
+    internal static ParticleSystem SetupWindStreaks(GameObject particlesObject, Vector3 boxSize, Color startColor)
+    {
+        ParticleSystem particles = particlesObject.AddComponent<ParticleSystem>();
 
         // Мелкие полупрозрачные пылинки живут 3 с; World — чтобы летели относительно земли, а не за дроном
         ParticleSystem.MainModule main = particles.main;
@@ -630,17 +652,16 @@ public static class DroneGatesSceneBuilder
         main.startSpeed = 0f; // скорость задаёт только Velocity over Lifetime = ветер
         main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.07f);
         // Голубовато-серые, а не белые: на белой земле и светлом небе белые не видно
-        main.startColor = new Color(0.4f, 0.55f, 0.75f, 0.5f);
+        main.startColor = startColor;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.maxParticles = 1500;
 
         ParticleSystem.EmissionModule emission = particles.emission;
-        emission.rateOverTime = 0f; // включает WindParticles во время игры
+        emission.rateOverTime = 0f; // включает скрипт (WindParticles / WindArea) во время игры
 
-        // Коробка 24 × 8 × 24 м вокруг дрона: пылинки видны и рядом, и впереди по курсу
         ParticleSystem.ShapeModule shape = particles.shape;
         shape.shapeType = ParticleSystemShapeType.Box;
-        shape.scale = new Vector3(24f, 8f, 24f);
+        shape.scale = boxSize;
 
         ParticleSystem.VelocityOverLifetimeModule velocity = particles.velocityOverLifetime;
         velocity.enabled = true;
@@ -665,12 +686,7 @@ public static class DroneGatesSceneBuilder
         renderer.velocityScale = 0.15f;
         renderer.lengthScale = 1f;
         renderer.sharedMaterial = LoadParticleMaterial();
-
-        WindParticles windParticles = particlesObject.AddComponent<WindParticles>();
-        SerializedObject serialized = new SerializedObject(windParticles);
-        serialized.FindProperty("airDrag").objectReferenceValue = airDrag;
-        serialized.FindProperty("follow").objectReferenceValue = airDrag.transform;
-        serialized.ApplyModifiedPropertiesWithoutUndo();
+        return particles;
     }
 
     // Стандартный прозрачный материал частиц URP (мягкий кружок). Если пакет его не нашёл — свой, в Assets/Materials
@@ -713,14 +729,14 @@ public static class DroneGatesSceneBuilder
         return text;
     }
 
-    private static void SetArray(SerializedProperty array, IReadOnlyList<Object> items)
+    internal static void SetArray(SerializedProperty array, IReadOnlyList<Object> items)
     {
         array.arraySize = items.Count;
         for (int i = 0; i < items.Count; i++) array.GetArrayElementAtIndex(i).objectReferenceValue = items[i];
     }
 
     // Берём материал из Assets/Materials, а если его нет — создаём (URP Lit) и сохраняем туда же
-    private static Material LoadMaterial(string name, Color color)
+    internal static Material LoadMaterial(string name, Color color)
     {
         string path = $"Assets/Materials/{name}.mat";
         Material material = AssetDatabase.LoadAssetAtPath<Material>(path);

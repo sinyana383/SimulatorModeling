@@ -90,31 +90,47 @@ Applied to the existing scene with **Tools → Drone → Add Finish Banner, FPV 
 
 Edit-mode renders: frames see-through in the third-person view. The view from the nose shows the corridor through the transparent frames, and the banner sits bottom-centre without covering the «Воздух» panel. *In Play, not checked:* pressing C, the banner appearing and fading after a real finish.
 
-## 4c. Desert outpost level (branch `drone/level`)
-Scene `Assets/Scenes/DroneOutpost.unity`, built by **Tools → Drone → Build DroneOutpost Scene** (`DroneOutpostSceneBuilder`). `DroneGates` stays as the plain scene for showing the required minimum.
-- [ ] The scene is a **copy of DroneGates**. Drone, frames, GateCourse, camera, HUD, «Воздух» panel, wind particles and finish banner are the same, and the frames are in the same places with the reachability already checked. Rebuilding picks up your latest DroneGates.
-- [ ] `Ground` → **DesertSand** (a lighter, less yellow copy of the pack's `Sand`; the pack asset is untouched), 1200 × 1200 m. Its edge (600 m away) is far past where the fog is solid (~300 m), so it's never visible.
-- [ ] Everything new is under the root object **Outpost** (pack prefabs, prefab links kept):
-  - start pad: 3 × 3 `floor_2` tiles; landing pad: `floor_5` after the last frame (z ≈ 102);
-  - two `Battery_medium` "pylons" beside every frame (x = ±5.5);
-  - left: living modules `Corridor_X` ×2 + `Corridor_T` (x ≈ −17), containers;
-  - right: torpedo dock, capacitor, generators, `Battery_big`, stacked containers, shield generator;
-  - **two bridges over the corridor** (z = 34.5 and 64.5, deck at 10 m) with half-wall railings and cube pillars at x = ±13. The highest frame ends at 7 m and the third-person camera rises to ~9.5 m, so both stay under the deck;
-  - eight big silos (scaled `Cylinder_16_extended`) far away for the horizon.
-- [ ] Left out on purpose: plants and `hydroponic` (legacy *Nature* shaders, pink in URP), `projector*` and `Shield Core` (legacy particle shader).
-- [ ] **Flight corridor is clear:** no collider from Outpost in the box x ±4.4 m, y 0.3…9.5 m, z −5…105 m. The builder checks this and logs every hit.
-- [ ] **Sky without a seam:**
-  - `DesertSky.mat` is procedural with a neutral tint; the sun is warm.
-  - Fog is ExponentialSquared 0.006, almost solid by 300 m.
-  - Its colour is **sampled from the rendered horizon** of that sky, and the sky's below-horizon colour is set to the same value (two passes). So the ground haze and the sky meet without a line, from low height and from above.
+## 4c. Desert outpost level (branches `drone/level` → `drone/level-route`)
+Scene `Assets/Scenes/DroneOutpost.unity`, built by **Tools → Drone → Build DroneOutpost Scene** (`DroneOutpostSceneBuilder`). `DroneGates` stays as the plain, straight scene for showing the required minimum.
+- [ ] The scene is a **copy of DroneGates**: drone with model, GateCourse, camera, HUD, «Воздух» panel, banner. Its straight frames are **replaced by a winding route**, and GateCourse gets the new 9 frames in order. Rebuilding picks up your latest DroneGates.
+- [ ] `Ground` → **DesertSand** (a lighter copy of the pack's `Sand`; the pack asset is untouched), 1200 × 1200 m, edge never visible.
+- [ ] **Route** (root `Course`, 9 frames, ≈145 m; each frame's +Z faces the way you fly):
+
+  | # | Frame | Where | What happens |
+  |---|---|---|---|
+  | 1 | 5 × 4 | (0, 2.5, 12) | start, straight |
+  | 2 | 5 × 4 | (0, 3, 28) | **slalom**: a column of 2 `Battery_medium` (7.8 m, can't jump it) stands on the line 1 → 2 at z = 20, fly around it |
+  | 3 | 5 × 4, turned 50° | (12, 3.2, 38) | `container_big` on the line 2 → 3, fly around it; **crosswind zone** |
+  | 4–5 | **3.2 × 2.6** | (16, 2, 52) / (16, 2, 60) | **through Corridor_X #1** along Z (passage 4 × 3.62 m) |
+  | 6–7 | 3.2 × 2.6, turned −90° | (2, 2, 80) / (−4, 2, 80) | 90° left turn around a **Cylinder** (3 × 6 m) on the inside of the turn, **through Corridor_X #2** along X |
+  | 8 | 5 × 4 | (−14, 3.5, 92) | right turn around the second **Cylinder**; **crosswind zone** |
+  | 9 | 5 × 4 | (−14, 3, 106) | finish; **downdraft zone**; landing pad after it (z ≈ 118) |
+
+  Normal frames still have two `Battery_medium` pylons. The rest of the base (torpedo dock, `Corridor_T`, capacitor, generators, containers, shield generator) and 8 silos stand away from the route under **Outpost**.
+- [ ] **Wind zones** (root `WindAreas`, script **WindArea**, box trigger + blue streaks inside, gizmo box + arrow in the Scene view):
+
+  | Zone | Size | Wind | Effect without correction |
+  |---|---|---|---|
+  | `CrossWind_Frame3` | 8 × 7 × 8 | (3, 0, −3.5) = 4.6 m/s across the flight | ≈1.2 m/s² sideways, ≈1.5 m drift; frame margin 2.2 m |
+  | `CrossWind_Frame8` | 8 × 7 × 10 | (4, 0, 0) | ≈0.9 m/s², ≈1.8 m drift |
+  | `Downdraft_Frame9` | 8 × 8 × 8 | (0, −2.5, 0) | ≈1.4 m/s² down on the 0.36 m² top; Space gives +7 m/s² |
+
+  Zones work only through drag (G), like the panel wind, and they blow regardless of V (they're part of the track). Inside a zone the «Воздух» panel shows `Зона ветра: (x, y, z) м/с`. Zone winds add to the panel wind. The drone's own streaks (`WindParticles`) show only the panel wind now.
+- [ ] **Camera inside corridors:** `DroneCamera` *Collision*. A sphere cast (radius 0.25 m) from the rig to the camera: if a roof or wall is in the way, the camera jumps in front of it, then slides back out smoothly once it's clear. Frame bars, triggers and the drone itself don't count.
+- [ ] **Sky without a seam:** as before (procedural `DesertSky`, fog sampled from the horizon, two passes).
+- [ ] Left out on purpose: plants, `hydroponic`, `projector*`, `Shield Core` (legacy shaders).
 
 **[auto]** built through Unity MCP (2026-11-05):
-- 110 objects under Outpost, 0 missing scripts, 6 frames, drone at (0, 2.5, 0);
-- corridor check: 0 colliders in the flight box;
-- fog = sky ground = (0.875, 0.978, 0.998);
-- Console: no errors or warnings.
+- 9 frames (4 small with opening 3.2 × 2.6), GateCourse lists Frame1…Frame9 in order;
+- 3 wind zones with the values above;
+- **route check**: along a test line through all frames and around every obstacle (596 points every 0.25 m), nothing solid within 0.7 m (half the drone 0.3 + 0.4 margin). The tightest spot is the slalom column, 1.25 m free;
+- the first build caught the turned container 0.6 m from the line, so the bypass point was moved;
+- route ≈145 m, sharpest turn 59°, slopes ≤ 0.10;
+- camera arm at Frame 4: the camera stays outside the corridor mouth and sees in;
+- renders: the corridor with the small frame inside, the container + pylon at frame 3 with wind streaks, overview;
+- Console: no errors.
 
-Renders: in flight from behind the drone at frame 2, the horizon has no seam; from a 40 m overview there's no beige band any more, only a faint brighter haze line of the procedural sky. *Not checked in Play:* flying the full course here. The frame positions are the same as in DroneGates, so the numbers above (wind, drag, reachability) still hold.
+*Not checked in Play:* actually flying the route, being pushed by the zones, the camera inside corridors. Please fly it; if a spot is too hard, tell me which frame.
 
 ## 4d. Drone model from Blender (branch `drone/model`)
 - [ ] Source: your `D:\Projects\BlenderProjects\Drone.blend` (**unchanged**). All work is in the copy `D:\Projects\BlenderProjects\Drone_game.blend`.
