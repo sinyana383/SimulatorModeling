@@ -181,5 +181,61 @@ Scene `Assets/Scenes/DroneOutpost.unity`, built by **Tools → Drone → Build D
 - `Assets/Scripts/UI/GateHud.cs`: HUD (frames, timer, touches, stabilizer, height/speed/tilt) + **R** restart. Uses UI `Text`, because TMP Essentials aren't imported in this project.
 - `Assets/Scripts/Editor/DroneGatesSceneBuilder.cs`: builds the scene, and adds URP camera data so the Console stays clean.
 - `ProjectSettings/EditorBuildSettings.asset`: `DroneGates` added.
+- `Assets/Scripts/DroneMixer.cs` (motor drone, `SampleScene`): comments on every non-obvious part. The default motor array size went from 6 to 4.
+- `Assets/Scripts/DroneThrottle.cs` + `Drone.prefab`: `minCosTilt` 5 / 1 → **0.5**. Before, `Max(cosθ, minCosTilt)` was always ≥ 1, so tilt compensation did nothing. *Not checked in Play.*
 
 **Tip for demo:** if the Game view freezes while Unity isn't the focused window, click into the Game view (Player setting *Run In Background* is off).
+
+## Formulas cheat sheet (for the oral questions)
+There are two drones, and some numbers differ:
+- **Gates drone** (`DroneGates`, `DroneOutpost`): `DroneLift` + `DroneManualAttitude` push the whole Rigidbody. Mass 1 kg, climb +7 m/s², Angular Damping 1.
+- **Motor drone** (`SampleScene`, `Drone.prefab`): `DroneThrottle` + `DroneMotorAttitude` → `DroneMixer` → 4 × `DroneMotor`. Mass 1 kg, 4 × 6 N, k = 0.05, climb +5 m/s², Angular Damping 0.05.
+
+Both use `DroneAutoLevel` with kp = `returnGain` = 8 and kd = `dampingGain` = 3.
+
+### 1. Thrust vs gravity
+| Formula | Meaning | Numbers |
+|---|---|---|
+| `F = m·a` | Newton's 2nd law | — |
+| `T_hover = m·g` | thrust to hang still | 9.81 N (motor drone: 2.45 N per motor) |
+| `a_up = g + a_climb` | `DroneLift`: `-Physics.gravity.y + climb·climbAcceleration`, never < 0 | Space: 16.8 m/s², Ctrl: 2.8 m/s² |
+| `a_vert = a·cosθ − g`, `a_horiz = a·sinθ` | thrust tilts with the body (`AddRelativeForce`) | 30° tilt, no throttle: −1.3 m/s² (sinks), 4.9 m/s² forward |
+| `T = m·g / cosθ` | tilt compensation (motor drone, `DroneThrottle`, limited by `minCosTilt` = 0.5) | 30°: ×1.15 |
+| `a_max = ΣT_max/m − g` | fastest climb, motor drone | 24 − 9.81 = 14.2 m/s² |
+| `cosθ_max = m·g / ΣT_max` | steepest tilt that still holds height, motor drone | θ ≤ 66° |
+
+### 2. Rotation
+| Formula | Meaning |
+|---|---|
+| `τ = I·α` | rotational `F = m·a`. `ForceMode.Acceleration` in `DroneManualAttitude` skips `I` and sets α directly. `DroneMixer.AddAngularAcceleration` multiplies by the inertia tensor |
+| `τ = r × F = (−z·T, 0, x·T)` | torque from one motor at arm `r` (from the centre of mass) |
+| `τ_yaw = ±k·T` | propeller reaction torque, 0.05·2.45 = 0.12 N·m. Opposite pairs cancel at hover |
+| `T_i = F/4 − τx·z_i/Σz² + τz·x_i/Σx² + τy·s_i/(4k)` | mixer formula. Exact only if `Σx = Σz = Σxz = Σs = 0` |
+| equal shift of all 4 `T_i` | changes the total force, not the torque: desaturation (`preserveAttitude`) |
+
+### 3. Stabilizer = PD controller
+`α = −kp·θ − kd·ω` → `θ̈ + kd·θ̇ + kp·θ = 0` (damped oscillator; P = spring, D = damper). The Rigidbody's Angular Damping acts like extra kd.
+
+| | Formula | Gates drone (kd ≈ 3 + 1) | Motor drone (kd ≈ 3 + 0.05) |
+|---|---|---|---|
+| natural frequency | `ω₀ = √kp` | 2.83 rad/s | 2.83 rad/s |
+| damping ratio | `ζ = kd / (2√kp)` | 0.71 | 0.54 |
+| overshoot | `e^(−πζ/√(1−ζ²))` | ≈ 4% | ≈ 13% |
+| settling time | `≈ 4 / (ζ·ω₀)` | ≈ 2 s | ≈ 2.6 s |
+| no overshoot when | `kd = 2√kp` | 5.66 | 5.66 |
+
+- **Held tilt:** pilot α = 4 against kp = 8 → `θ = 4/8 = 0.5 rad = 28.6°` (the "≈ 30°" in section 1).
+- **Without kd:** `θ̈ = −kp·θ` swings forever with period `2π/√kp ≈ 2.2 s`.
+
+### 4. Air drag and wind
+`F = −½·ρ·Cd·A·|v_rel|·v_rel`, `v_rel = v − v_wind`, with ρ = 1.225, Cd = 1, A = 0.09 m² (side) / 0.36 m² (top).
+- **Area:** `A = A_x·|dir_x| + A_y·|dir_y| + A_z·|dir_z|` in the drone's axes, so a tilted drone shows part of its top to the flow.
+- **Top speed:** drag = push. Climbing: `½·1.225·0.36·v² = 7` → **v ≈ 5.6 m/s**. Forward at 28.6°: ≈ 6.5 m/s.
+- **Example:** sideways at 10 m/s: ½·1.225·1·0.09·100 = 5.5 N.
+- **Wind** acts only through drag: no drag, no wind effect. Holding against 4 m/s takes a lean of ≈ 7°. The top face (0.36 m²) adds to the side face as the drone tilts.
+
+### 5. Motor lag (motor drone)
+`T += (T_cmd − T)·Δt/τ_m`, a first-order lag with `τ_m = responseTime` = 0.05 s: ~63% of a new command after 0.05 s, ~95% after 0.15 s.
+
+### 6. Simulation step
+Unity uses semi-implicit Euler with `Δt = Time.fixedDeltaTime` = 0.02 s: first `v += a·Δt`, then `x += v·Δt`. All forces are applied in `FixedUpdate`.

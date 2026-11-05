@@ -1,8 +1,6 @@
 using UnityEngine;
 
-/// <summary>Трасса из ворот: порядок прохождения, счётчик и время от первых до последних ворот.</summary>
-// Помощник из задания. Добавлено: учёт касаний перекладин — по заданию касание не «чистый» пролёт.
-// Пройденная, но задетая рамка красится красной
+
 public sealed class GateCourse : MonoBehaviour
 {
     private static readonly Color PendingColor = new Color(0.9f, 0.9f, 0.9f);

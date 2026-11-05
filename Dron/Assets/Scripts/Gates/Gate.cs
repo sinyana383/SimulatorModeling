@@ -1,11 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Ворота: триггер в проёме рамки. Засчитывается, только если техника летит/едет
-/// по направлению ворот (forward) и ворота идут в курсе по порядку.
-/// </summary>
-// Помощник из задания (без namespace, как остальные скрипты проекта).
-// Добавлено: ReportTouch — касание перекладины (его сообщает DroneGateContact) и прозрачность перекладин
+
 [RequireComponent(typeof(BoxCollider))]
 public sealed class Gate : MonoBehaviour
 {

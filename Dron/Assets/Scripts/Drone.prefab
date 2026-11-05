@@ -615,7 +615,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DroneThrottle
   climbAcceleration: 5
   compensateTilt: 1
-  minCosTilt: 1
+  minCosTilt: 0.5
 --- !u!54 &4633097937633952506
 Rigidbody:
   m_ObjectHideFlags: 0

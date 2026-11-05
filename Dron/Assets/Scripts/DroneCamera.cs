@@ -23,16 +23,14 @@ public class DroneCamera : MonoBehaviour
     [SerializeField] private float minDistance = 2f;
     [SerializeField] private float maxDistance = 15f;
 
-    // Вид от первого лица (C): камера стоит на носу дрона и поворачивается вместе с корпусом, как у FPV-дрона
+
     [Header("First Person (C)")]
-    [SerializeField] private Transform firstPersonAnchor;      // пустой объект на носу дрона
-    // Наклон камеры вверх, как у настоящих FPV: в полёте вперёд нос опущен (~30°), без наклона видно только землю
+    [SerializeField] private Transform firstPersonAnchor;     
     [SerializeField] private float firstPersonUpTilt = 15f;
-    // Ближняя плоскость отсечения: на носу камера в 0.3 м (по умолчанию) «срезала» бы близкие перекладины
+
     [SerializeField] private float firstPersonNearClip = 0.05f;
 
-    // «Палка» камеры не проходит сквозь стены: если между дроном и камерой есть препятствие (потолок коридора,
-    // стена, здание), камера подъезжает ближе. Перекладины рамок и триггеры не считаются — они тонкие
+
     [Header("Collision")]
     [SerializeField] private float collisionRadius = 0.25f;     // м, «толщина» камеры
     [SerializeField] private LayerMask collisionMask = ~0;

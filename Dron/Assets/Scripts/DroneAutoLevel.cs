@@ -29,10 +29,10 @@ public class DroneAutoLevel : MonoBehaviour
     private void FixedUpdate()
     {
         if (!stabilize) return;
-        // Перевёрнутый дрон (наклон > 90°) — граница модели: ось поворота не определена
+        
         if (Vector3.Dot(transform.up, Vector3.up) <= 0f) return;
 
-        // Кратчайший поворот от оси up корпуса к вертикали; его ось ⟂ up, поэтому рыскание не трогаем
+        // rратчайший поворот от оси up корпуса к вертикали; его ось ⟂ up, поэтому рыскание не трогаем
         Quaternion error = Quaternion.FromToRotation(transform.up, Vector3.up);
 
         error = Quaternion.Normalize(error);
@@ -41,7 +41,7 @@ public class DroneAutoLevel : MonoBehaviour
         if (angleDegrees > 180f) angleDegrees -= 360f;
 
         float angleRadians = angleDegrees * Mathf.Deg2Rad;
-        // Тормозим только вращение, меняющее наклон; вращение вокруг up (Q/E) оставляем пилоту
+        
         Vector3 tiltVelocity = Vector3.ProjectOnPlane(body.angularVelocity, transform.up);
         Vector3 correction = axis * (angleRadians * returnGain)
                              - tiltVelocity * dampingGain;

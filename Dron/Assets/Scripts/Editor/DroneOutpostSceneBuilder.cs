@@ -148,7 +148,7 @@ public static class DroneOutpostSceneBuilder
     // Рамки DroneGates (прямой коридор) убираем и ставим трассу; GateCourse получает новый список по порядку
     private static Gate[] BuildCourse()
     {
-        foreach (Gate old in Object.FindObjectsByType<Gate>()) Object.DestroyImmediate(old.gameObject);
+        foreach (Gate old in Object.FindObjectsByType<Gate>(FindObjectsSortMode.None)) Object.DestroyImmediate(old.gameObject);
 
         Transform course = new GameObject("Course").transform;
         Material material = DroneGatesSceneBuilder.LoadMaterial("gate", new Color(0.9f, 0.9f, 0.9f));

@@ -3,10 +3,6 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-// Интерфейс поверх игры (Canvas в сцене): слева сверху — рамки, время, касания, режим стабилизатора
-// и телеметрия дрона; справа сверху — управление (текст написан прямо в сцене).
-// Обычный UI Text, а не TextMeshPro: в этом проекте не импортированы TMP Essentials.
-// R перезапускает сцену — удобно повторять пролёт на приёме
 public class GateHud : MonoBehaviour
 {
     [SerializeField] private GateCourse course;
