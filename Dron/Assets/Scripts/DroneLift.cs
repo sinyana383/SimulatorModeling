@@ -1,8 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Занятие 4. Тяга вдоль корпуса: ускорение g держит дрон в воздухе, Space / Left Ctrl добавляют или убирают climbAcceleration.
-// Сила суммарная, на корень Drone (винты только для красоты)
+// Сила суммарная, на корень Drone
 [RequireComponent(typeof(Rigidbody))]
 public class DroneLift : MonoBehaviour
 {
@@ -10,7 +9,7 @@ public class DroneLift : MonoBehaviour
 
     private Rigidbody body;
 
-    // Текущая тяга (ускорение, м/с²) — по ней крутятся винты модели (PropellerSpin)
+    // ускорение, м/с^2 — по нему крутятся винты модели (PropellerSpin)
     public float Acceleration { get; private set; }
 
     private void Awake()

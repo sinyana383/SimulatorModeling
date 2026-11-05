@@ -6,6 +6,8 @@ using UnityEngine;
 public class AeroSurfaceGroupOne : MonoBehaviour
 {
     [SerializeField] private Rigidbody _body;
+    [Tooltip("Необязательно: без ветра — штиль.")]
+    [SerializeField] private PlaneWindGroupOne _wind;
 
     [Header("Геометрия")]
     [SerializeField, Min(0f)] private float _area = 8f;              // S, м²
@@ -45,8 +47,10 @@ public class AeroSurfaceGroupOne : MonoBehaviour
     {
         Vector3 position = transform.position;
         // Скорость точки, а не центра масс: при вращении хвост движется иначе, чем центр,
-        // и сам создаёт восстанавливающую силу — отсюда устойчивость и демпфирование
+        // и сам создаёт восстанавливающую силу — отсюда устойчивость и демпфирование.
+        // Аэродинамике важна скорость относительно воздуха: вычитаем ветер
         Vector3 velocity = _body.GetPointVelocity(position);
+        if (_wind != null) velocity -= _wind.Velocity;
         float speed = velocity.magnitude;
         // Без скорости направление потока не определено
         if (speed < 0.5f)

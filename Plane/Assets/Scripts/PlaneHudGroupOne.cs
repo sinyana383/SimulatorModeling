@@ -15,6 +15,10 @@ public class PlaneHudGroupOne : MonoBehaviour
     [Tooltip("Крылья, по которым показываем срыв (левое и правое).")]
     [SerializeField] private AeroSurfaceGroupOne[] _wings;
     [SerializeField] private Text _statusText;
+    [Tooltip("Необязательно: без ветра воздушная скорость равна путевой.")]
+    [SerializeField] private PlaneWindGroupOne _wind;
+    [Tooltip("Необязательно: маршрут из рамок с посадкой.")]
+    [SerializeField] private PlaneCourseGroupOne _course;
 
     private Rigidbody _body;
     private Vector3 _previousVelocity;
@@ -54,9 +58,12 @@ public class PlaneHudGroupOne : MonoBehaviour
     private string BuildStatus()
     {
         Vector3 v = _body.linearVelocity;
-        // Угол атаки корпуса — между хордой (forward) и потоком, а не тангаж
-        float aoa = AeroMath.AngleOfAttack(transform.InverseTransformDirection(v)) * Mathf.Rad2Deg;
-        if (v.magnitude < 0.5f) aoa = 0f; // на месте поток не определён, Atan2(0, 0) дал бы мусор
+        // Воздушная скорость — относительно воздуха (её «чувствуют» крылья), путевая — относительно земли
+        Vector3 windVelocity = _wind != null ? _wind.Velocity : Vector3.zero;
+        Vector3 air = v - windVelocity;
+        // Угол атаки корпуса — между хордой (forward) и потоком, а не тангаж; поток — воздушная скорость
+        float aoa = AeroMath.AngleOfAttack(transform.InverseTransformDirection(air)) * Mathf.Rad2Deg;
+        if (air.magnitude < 0.5f) aoa = 0f; // на месте поток не определён, Atan2(0, 0) дал бы мусор
         float pitch = Mathf.Asin(Mathf.Clamp(transform.forward.y, -1f, 1f)) * Mathf.Rad2Deg;
         float roll = Mathf.Atan2(-transform.right.y, transform.up.y) * Mathf.Rad2Deg;
 
@@ -66,12 +73,28 @@ public class PlaneHudGroupOne : MonoBehaviour
 
         string stall = stalled ? "\n<color=#ff4444><b><size=40>СВАЛИВАНИЕ</size></b></color>" : "";
 
-        return $"Скорость: {v.magnitude:0.0} м/с ({v.magnitude * 3.6f:0} км/ч)\n" +
+        return $"Скорость: {air.magnitude:0.0} м/с ({air.magnitude * 3.6f:0} км/ч)   путевая {v.magnitude:0.0} м/с\n" +
                $"Высота: {transform.position.y:0} м\n" +
                $"Угол атаки: {aoa:0.0}°\n" +
                $"Вертикальная: {v.y:0.0} м/с\n" +
                $"Газ: {_controller.ThrottleLevel * 100f:0} %   Тяга: {_engine.Thrust / 1000f:0.00} кН\n" +
                $"Крен: {roll:0}°   Тангаж: {pitch:0}°   Курс: {transform.eulerAngles.y:0}°\n" +
-               $"Перегрузка: {_gForce:0.0} g" + stall;
+               $"Перегрузка: {_gForce:0.0} g" +
+               (_wind != null ? $"   Ветер: {windVelocity.magnitude:0.0} м/с" : "") + stall + CourseStatus();
+    }
+
+    // Рамки, время и финиш маршрута
+    private string CourseStatus()
+    {
+        if (_course == null) return "";
+
+        string result = $"\n<b>Рамки: {_course.Passed} / {_course.Total}</b>   Время: {_course.Elapsed:0.0} с";
+        if (_course.Landed)
+            result += "\n<color=#4c4><b><size=40>ФИНИШ — посадка выполнена!</size></b></color>";
+        else if (_course.AllGatesPassed)
+            result += "\n<color=#6cf>Все рамки пройдены — садитесь на полосу «ФИНИШ» и остановитесь</color>";
+        else if (_course.InLandingZone)
+            result += "\n<color=#e44>Сначала пройдите все рамки</color>";
+        return result;
     }
 }

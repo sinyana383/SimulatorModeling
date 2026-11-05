@@ -5,6 +5,8 @@ using UnityEngine;
 public class PlaneEngineGroupOne : MonoBehaviour
 {
     [SerializeField] private Rigidbody _body;
+    [Tooltip("Необязательно: винт «цепляет» воздух, поэтому тяга зависит от скорости относительно воздуха.")]
+    [SerializeField] private PlaneWindGroupOne _wind;
 
     [Header("Тяга")]
     [SerializeField, Min(0f)] private float _maxThrust = 3500f;      // Н, тяга на месте при полном газе
@@ -37,7 +39,9 @@ public class PlaneEngineGroupOne : MonoBehaviour
         _smoothedThrottle = Mathf.MoveTowards(_smoothedThrottle, Mathf.Clamp01(Throttle), _response * Time.fixedDeltaTime);
 
         // Скорость вдоль носа не меньше нуля: при откате назад тяга не должна «вырастать» больше максимальной
-        float forwardSpeed = Mathf.Max(0f, Vector3.Dot(_body.linearVelocity, transform.forward));
+        // Скорость берём относительно воздуха (встречный ветер уменьшает тягу так же, как собственная скорость)
+        Vector3 airVelocity = _body.linearVelocity - (_wind != null ? _wind.Velocity : Vector3.zero);
+        float forwardSpeed = Mathf.Max(0f, Vector3.Dot(airVelocity, transform.forward));
         // T = Tmax · газ · (1 − v / v0): чем быстрее летим, тем хуже винт «цепляет» воздух
         Thrust = _maxThrust * _smoothedThrottle * Mathf.Clamp01(1f - forwardSpeed / _zeroThrustSpeed);
 
