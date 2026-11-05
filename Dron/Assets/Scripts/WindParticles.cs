@@ -1,0 +1,40 @@
+using UnityEngine;
+
+// Показывает ветер: мелкие полупрозрачные «пылинки» в коробке вокруг дрона летят со скоростью ветра.
+// Частицы в мировых координатах (Simulation Space = World), поэтому их скорость относительно земли —
+// это и есть ветер: дрон, который несёт ветром, летит вместе с ними, а дрон против ветра их обгоняет.
+// Скорость берём из DroneAirDrag.CurrentWind каждый кадр — порывы тоже видны.
+// Объект не дочерний дрону: иначе коробка поворачивалась бы с корпусом
+[RequireComponent(typeof(ParticleSystem))]
+public class WindParticles : MonoBehaviour
+{
+    [SerializeField] private DroneAirDrag airDrag;
+    [SerializeField] private Transform follow;                 // дрон: коробка с частицами едет за ним
+    [SerializeField, Min(0f)] private float ratePerSpeed = 25f; // частиц в секунду на 1 м/с ветра: сильнее ветер — гуще
+
+    private ParticleSystem particles;
+
+    private void Awake()
+    {
+        particles = GetComponent<ParticleSystem>();
+    }
+
+    private void LateUpdate()
+    {
+        if (airDrag == null || particles == null) return;
+
+        if (follow != null) transform.position = follow.position;
+
+        Vector3 wind = airDrag.WindEnabled ? airDrag.CurrentWind : Vector3.zero;
+
+        // Velocity over Lifetime в мировых осях меняет скорость и уже летящих частиц — порыв подхватывает все сразу
+        ParticleSystem.VelocityOverLifetimeModule velocity = particles.velocityOverLifetime;
+        velocity.x = wind.x;
+        velocity.y = wind.y;
+        velocity.z = wind.z;
+
+        // Нет ветра — новые частицы не рождаются, старые долетают и гаснут (без резкого исчезновения)
+        ParticleSystem.EmissionModule emission = particles.emission;
+        emission.rateOverTime = wind.magnitude * ratePerSpeed;
+    }
+}

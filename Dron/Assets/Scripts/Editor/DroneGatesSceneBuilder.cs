@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
@@ -56,6 +58,7 @@ public static class DroneGatesSceneBuilder
         GateCourse course = CreateCourse(drone, gates);
         CreateCamera(drone.transform);
         CreateHud(course, drone);
+        AddAirControls();
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         AddToBuildSettings();
@@ -111,6 +114,7 @@ public static class DroneGatesSceneBuilder
         drone.AddComponent<DroneManualAttitude>();
         drone.AddComponent<DroneAutoLevel>();
         drone.AddComponent<DroneGateContact>();
+        drone.AddComponent<DroneAirDrag>();
 
         return body;
     }
@@ -225,15 +229,18 @@ public static class DroneGatesSceneBuilder
             new Vector2(20f, -20f), new Vector2(460f, 420f), "");
 
         CreatePanel(canvasObject.transform, "ControlsPanel", new Vector2(1f, 1f),
-            new Vector2(-20f, -20f), new Vector2(420f, 330f),
+            new Vector2(-20f, -20f), new Vector2(560f, 400f),
             "<b>Управление</b>\n" +
             "Space / Left Ctrl — газ ↑ / ↓\n" +
             "W / S — тангаж (нос вниз / вверх)\n" +
             "A / D — крен\n" +
             "Q / E — рыскание\n" +
             "T — стабилизатор вкл / выкл\n" +
+            "G — сопротивление воздуха вкл / выкл\n" +
+            "V — ветер вкл / выкл\n" +
             "R — начать заново\n" +
-            "ПКМ + мышь — камера, колёсико — зум");
+            "ПКМ + мышь — камера, колёсико — зум\n" +
+            "Ветер — панель «Воздух» слева снизу");
 
         GateHud hud = canvasObject.AddComponent<GateHud>();
         SerializedObject serialized = new SerializedObject(hud);
@@ -242,6 +249,235 @@ public static class DroneGatesSceneBuilder
         serialized.FindProperty("autoLevel").objectReferenceValue = drone.GetComponent<DroneAutoLevel>();
         serialized.FindProperty("statusText").objectReferenceValue = status;
         serialized.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    // Панель «Воздух» + частицы ветра + EventSystem в уже открытой сцене (Drone с DroneAirDrag и Canvas должны быть).
+    // Отдельный пункт меню — чтобы добавить их, не пересобирая сцену и не теряя ручные правки
+    [MenuItem("Tools/Drone/Add Wind Panel And Particles")]
+    public static void AddAirControls()
+    {
+        GameObject droneObject = GameObject.Find("Drone");
+        Canvas canvas = Object.FindAnyObjectByType<Canvas>();
+        DroneAirDrag airDrag = droneObject != null ? droneObject.GetComponent<DroneAirDrag>() : null;
+        if (airDrag == null || canvas == null)
+        {
+            Debug.LogError("Нужны Drone с DroneAirDrag и Canvas в открытой сцене");
+            return;
+        }
+        if (Object.FindAnyObjectByType<WindPanel>() != null)
+        {
+            Debug.LogWarning("Панель «Воздух» уже есть в сцене");
+            return;
+        }
+
+        CreateEventSystem();
+        CreateWindPanel(canvas.transform, airDrag);
+        CreateWindParticles(airDrag);
+
+        EditorSceneManager.MarkSceneDirty(droneObject.scene);
+        Debug.Log("Добавлены панель «Воздух», частицы ветра и EventSystem — сохраните сцену");
+    }
+
+    // Без EventSystem галочки и ползунки не реагируют на мышь. Модуль ввода — от Input System
+    // (старый StandaloneInputModule не работает: в проекте включён только Input System Package)
+    private static void CreateEventSystem()
+    {
+        if (Object.FindAnyObjectByType<EventSystem>() != null) return;
+
+        GameObject eventSystem = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+        Undo.RegisterCreatedObjectUndo(eventSystem, "Create EventSystem");
+    }
+
+    private static void CreateWindPanel(Transform canvas, DroneAirDrag airDrag)
+    {
+        Text title = CreatePanel(canvas, "WindPanel", new Vector2(0f, 0f), new Vector2(20f, 20f),
+            new Vector2(520f, 370f), "<b>Воздух</b>");
+        title.raycastTarget = false; // текст на всю панель не должен перехватывать клики по ползункам
+        Transform panel = title.transform.parent;
+        Undo.RegisterCreatedObjectUndo(panel.gameObject, "Create WindPanel");
+
+        // Спрайты стандартного UI (как у GameObject → UI → Slider)
+        DefaultControls.Resources resources = new DefaultControls.Resources
+        {
+            standard = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd"),
+            background = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd"),
+            knob = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd"),
+            checkmark = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Checkmark.psd"),
+        };
+
+        Toggle dragToggle = CreateToggle(panel, resources, "DragToggle", "Сопротивление воздуха (G)", -50f);
+        Toggle windToggle = CreateToggle(panel, resources, "WindToggle", "Ветер (V)", -85f);
+        Text directionLabel = CreateLabel(panel, "DirectionLabel", "Направление: 90° (вправо)", -122f);
+        Slider directionSlider = CreateSlider(panel, resources, "DirectionSlider", -155f);
+        Text speedLabel = CreateLabel(panel, "SpeedLabel", "Скорость: 4.0 м/с", -182f);
+        Slider speedSlider = CreateSlider(panel, resources, "SpeedSlider", -215f);
+        Text gustLabel = CreateLabel(panel, "GustLabel", "Порывы: ±0.0 м/с", -242f);
+        Slider gustSlider = CreateSlider(panel, resources, "GustSlider", -275f);
+        Text currentLabel = CreateLabel(panel, "CurrentLabel", "Ветер выключен", -302f);
+        currentLabel.rectTransform.sizeDelta = new Vector2(480f, 56f);
+
+        // Значения в Edit mode — как у DroneAirDrag по умолчанию, чтобы панель и в редакторе выглядела правдиво
+        SetSlider(directionSlider, 0f, 360f, 90f);
+        SetSlider(speedSlider, 0f, 10f, 4f);
+        SetSlider(gustSlider, 0f, 3f, 0f);
+        dragToggle.isOn = airDrag.DragEnabled;
+        windToggle.isOn = airDrag.WindEnabled;
+
+        WindPanel windPanel = panel.gameObject.AddComponent<WindPanel>();
+        SerializedObject serialized = new SerializedObject(windPanel);
+        serialized.FindProperty("airDrag").objectReferenceValue = airDrag;
+        serialized.FindProperty("dragToggle").objectReferenceValue = dragToggle;
+        serialized.FindProperty("windToggle").objectReferenceValue = windToggle;
+        serialized.FindProperty("directionSlider").objectReferenceValue = directionSlider;
+        serialized.FindProperty("speedSlider").objectReferenceValue = speedSlider;
+        serialized.FindProperty("gustSlider").objectReferenceValue = gustSlider;
+        serialized.FindProperty("directionLabel").objectReferenceValue = directionLabel;
+        serialized.FindProperty("speedLabel").objectReferenceValue = speedLabel;
+        serialized.FindProperty("gustLabel").objectReferenceValue = gustLabel;
+        serialized.FindProperty("currentLabel").objectReferenceValue = currentLabel;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    // Строка панели: якорь слева сверху, отступ 20 px, y — от верха панели (отрицательный)
+    private static void PlaceRow(RectTransform rect, float y, float height)
+    {
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = new Vector2(0f, 1f);
+        rect.pivot = new Vector2(0f, 1f);
+        rect.anchoredPosition = new Vector2(20f, y);
+        rect.sizeDelta = new Vector2(480f, height);
+    }
+
+    // Навигация клавиатурой выключена: иначе W/A/S/D и стрелки двигали бы выбранный ползунок вместо дрона
+    private static void DisableNavigation(Selectable selectable)
+    {
+        selectable.navigation = new Navigation { mode = Navigation.Mode.None };
+    }
+
+    private static Toggle CreateToggle(Transform panel, DefaultControls.Resources resources, string name, string label,
+        float y)
+    {
+        GameObject toggleObject = DefaultControls.CreateToggle(resources);
+        toggleObject.name = name;
+        toggleObject.transform.SetParent(panel, false);
+        PlaceRow(toggleObject.GetComponent<RectTransform>(), y, 28f);
+
+        Text text = toggleObject.GetComponentInChildren<Text>();
+        StyleText(text, label);
+        // Подпись справа от квадратика: отступ 28 px, как в стандартном Toggle, но на всю ширину строки
+        text.rectTransform.offsetMin = new Vector2(28f, 0f);
+        text.rectTransform.offsetMax = Vector2.zero;
+
+        Toggle toggle = toggleObject.GetComponent<Toggle>();
+        DisableNavigation(toggle);
+        return toggle;
+    }
+
+    private static Slider CreateSlider(Transform panel, DefaultControls.Resources resources, string name, float y)
+    {
+        GameObject sliderObject = DefaultControls.CreateSlider(resources);
+        sliderObject.name = name;
+        sliderObject.transform.SetParent(panel, false);
+        PlaceRow(sliderObject.GetComponent<RectTransform>(), y, 20f);
+
+        Slider slider = sliderObject.GetComponent<Slider>();
+        DisableNavigation(slider);
+        return slider;
+    }
+
+    private static Text CreateLabel(Transform panel, string name, string content, float y)
+    {
+        GameObject labelObject = new GameObject(name, typeof(RectTransform), typeof(Text));
+        labelObject.transform.SetParent(panel, false);
+        PlaceRow(labelObject.GetComponent<RectTransform>(), y, 28f);
+
+        Text text = labelObject.GetComponent<Text>();
+        StyleText(text, content);
+        text.raycastTarget = false;
+        return text;
+    }
+
+    private static void StyleText(Text text, string content)
+    {
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.fontSize = 22;
+        text.color = Color.white;
+        text.supportRichText = true;
+        text.alignment = TextAnchor.MiddleLeft;
+        text.text = content;
+    }
+
+    private static void SetSlider(Slider slider, float min, float max, float value)
+    {
+        slider.minValue = min;
+        slider.maxValue = max;
+        slider.value = value;
+    }
+
+    private static void CreateWindParticles(DroneAirDrag airDrag)
+    {
+        GameObject particlesObject = new GameObject("WindParticles");
+        particlesObject.transform.position = airDrag.transform.position;
+        ParticleSystem particles = particlesObject.AddComponent<ParticleSystem>();
+        Undo.RegisterCreatedObjectUndo(particlesObject, "Create WindParticles");
+
+        // Мелкие полупрозрачные пылинки живут 3 с; World — чтобы летели относительно земли, а не за дроном
+        ParticleSystem.MainModule main = particles.main;
+        main.loop = true;
+        main.playOnAwake = true;
+        main.startLifetime = 3f;
+        main.startSpeed = 0f; // скорость задаёт только Velocity over Lifetime = ветер
+        main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.07f);
+        // Голубовато-серые, а не белые: на белой земле и светлом небе белые не видно
+        main.startColor = new Color(0.4f, 0.55f, 0.75f, 0.5f);
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = 1500;
+
+        ParticleSystem.EmissionModule emission = particles.emission;
+        emission.rateOverTime = 0f; // включает WindParticles во время игры
+
+        // Коробка 24 × 8 × 24 м вокруг дрона: пылинки видны и рядом, и впереди по курсу
+        ParticleSystem.ShapeModule shape = particles.shape;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(24f, 8f, 24f);
+
+        ParticleSystem.VelocityOverLifetimeModule velocity = particles.velocityOverLifetime;
+        velocity.enabled = true;
+        velocity.space = ParticleSystemSimulationSpace.World;
+        velocity.x = 0f;
+        velocity.y = 0f;
+        velocity.z = 0f;
+
+        // Плавно появляются и гаснут — без мигания
+        ParticleSystem.ColorOverLifetimeModule color = particles.colorOverLifetime;
+        color.enabled = true;
+        Gradient fade = new Gradient();
+        fade.SetKeys(
+            new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.2f),
+                    new GradientAlphaKey(1f, 0.8f), new GradientAlphaKey(0f, 1f) });
+        color.color = fade;
+
+        // Stretch — пылинка вытягивается вдоль скорости в чёрточку: сразу видно, куда дует
+        ParticleSystemRenderer renderer = particlesObject.GetComponent<ParticleSystemRenderer>();
+        renderer.renderMode = ParticleSystemRenderMode.Stretch;
+        renderer.velocityScale = 0.15f;
+        renderer.lengthScale = 1f;
+        renderer.sharedMaterial = LoadParticleMaterial();
+
+        WindParticles windParticles = particlesObject.AddComponent<WindParticles>();
+        SerializedObject serialized = new SerializedObject(windParticles);
+        serialized.FindProperty("airDrag").objectReferenceValue = airDrag;
+        serialized.FindProperty("follow").objectReferenceValue = airDrag.transform;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    // Стандартный прозрачный материал частиц URP (мягкий кружок). Если пакет его не нашёл — свой, в Assets/Materials
+    private static Material LoadParticleMaterial()
+    {
+        Material material = AssetDatabase.LoadAssetAtPath<Material>(
+            "Packages/com.unity.render-pipelines.universal/Runtime/Materials/ParticlesUnlit.mat");
+        return material != null ? material : LoadMaterial("windParticle", Color.white);
     }
 
     // Полупрозрачная панель в углу экрана (corner — якорь: (0,1) слева сверху, (1,1) справа сверху) с текстом внутри
