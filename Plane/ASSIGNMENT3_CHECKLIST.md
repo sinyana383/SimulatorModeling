@@ -48,6 +48,19 @@ Tick each box yourself in Unity. **[auto]** = Claude checked it through Unity MC
 - [ ] The plane starts at the runway start (0, −0.3, −360), on its wheels. The camera follows it from behind and above and doesn't roll.
 - [ ] Linear fog 400–1900 m in the sky's horizon colour. It only softens the ground edge a little: in Claude's screenshot the far ground is still a bit darker than the sky.
 
+## 8. Extras (optional): wind, route, environment (2026-11-05)
+Built through Unity's MCP Server under the scene object `Level`. Compiles with no Console errors **[auto]**. **None of it was flown in Play mode. Please test it with the keys.**
+- [ ] **Wind:** `Level/Wind` → `PlaneWindGroupOne`: direction (world Vector3, normalised) + strength in m/s. Each `AeroSurface` subtracts `Wind.Velocity` from its point velocity. The engine uses airspeed along the nose. The HUD shows airspeed, ground speed and the wind.
+- [ ] **Wind panel** (bottom left, `HudCanvas/WindPanel`, `WindPanelGroupOne`): toggle, X/Y/Z direction sliders (−1…1), strength slider 0…15 m/s, and the resulting vector. After you click, the slider is released, so A/D and W/S keep flying the plane (EventSystem with `InputSystemUIInputModule` added). **Check:** a crosswind of X = 1 at 8 m/s on the takeoff roll should push the plane sideways (friction is ~0), and the HUD's "путевая" (ground speed) should differ from "Скорость" (airspeed).
+- [ ] **Route** (`Level/Course`, `PlaneCourseGroupOne` + 5 × `PlaneGateGroupOne`, openings 30 × 20 m, no colliders on the bars). A gate counts once, only in order and only in its forward direction. Colours: yellow = next, green = passed.
+  - Gates: (0, 40, 350) → (0, 60, 850) → (300, 70, 1150) facing +X → (600, 45, 850) facing −Z → (600, 22, 450) facing −Z.
+  - Reachable by calculation: liftoff at z ≈ −230, climb 5 m/s at 40 m/s → by Gate 1 (580 m, 14.5 s) the plane can be at ~70 m; it needs 41. The 180° turn has a 300 m radius: r = v² / (g·tan φ), so at 40 m/s that's φ ≈ 30° of bank, n ≈ 1.15 g, well below the stall. Gate 5 to touchdown: 23 m over ~300 m → a 4.4° glide path.
+- [ ] **Start / finish:** green stripes ahead of the plane on runway 1 (`StartPoint`); `LandingRunway` at x = 600 (land heading −Z), orange stripes at its threshold, and a trigger `LandingZone` 30 × 5 × 800 m. The timer starts when the plane moves off. **Finish** = all 5 gates passed and the plane slows below 2 m/s inside the zone. HUD: "Рамки n/5", time, "ФИНИШ — посадка выполнена!", or "Сначала пройдите все рамки".
+- [ ] **Environment** (`Level/Environment`, LowPoly Environment Pack): 568 props in total: trees (9–15 m), bushes, rocks and logs, plus 28 mountains (180–420 m) near the ground edge. Props are kept clear of both runways, their extended centrelines and the turn. Fixed random seed 3.
+  - Claude switched the pack's 39 materials from Built-in `Standard` to **URP/Lit** (they rendered magenta). The pack's `Skybox` material was converted by mistake and then restored to `Skybox/Procedural`.
+  - New placeholders: `Assets/Placeholders/Ground.mat` (green ground), `Gate.mat`, `StartMarking.mat`, `FinishMarking.mat`.
+  - Trees and rocks keep the pack's colliders: flying into them is a real crash.
+
 ## Show at the defence (verified by script, look at it yourself)
 1. **Takeoff:** Shift → 100%, at ~30 m/s tap S. **[auto]** liftoff at **31 m/s** after 8.5 s, ~130 m along the runway (800 m long); drifts 2.8 m sideways at most (runway is 30 m wide); heading 0.2°.
 2. **Climb, hands off:** **[auto]** at full throttle, pitch held at 8°: ~5 m/s climb at 40 m/s. Hands off from 45 m/s at 300 m, 40% throttle, 20 s: roll 0°, pitch ≤ 8°, altitude ≥ 242 m (the teacher's test needs > 100 m after 15 s). Knocked to 20° roll and 10° pitch up, it does not tumble: roll 15° after 10 s, 8° after 30 s (slow return from the dihedral).
