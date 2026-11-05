@@ -11,6 +11,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/DroneGates.unity
     guid: 2fcb5b464cda0514d969ccf4ce063d50
+  - enabled: 1
+    path: Assets/Scenes/DroneOutpost.unity
+    guid: 6d598051547f7564d8edfb943d06d6cd
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

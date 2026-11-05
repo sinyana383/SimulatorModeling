@@ -90,6 +90,32 @@ Applied to the existing scene with **Tools → Drone → Add Finish Banner, FPV 
 
 Edit-mode renders: frames see-through in the third-person view. The view from the nose shows the corridor through the transparent frames, and the banner sits bottom-centre without covering the «Воздух» panel. *In Play, not checked:* pressing C, the banner appearing and fading after a real finish.
 
+## 4c. Desert outpost level (branch `drone/level`)
+Scene `Assets/Scenes/DroneOutpost.unity`, built by **Tools → Drone → Build DroneOutpost Scene** (`DroneOutpostSceneBuilder`). `DroneGates` stays as the plain scene for showing the required minimum.
+- [ ] The scene is a **copy of DroneGates**. Drone, frames, GateCourse, camera, HUD, «Воздух» panel, wind particles and finish banner are the same, and the frames are in the same places with the reachability already checked. Rebuilding picks up your latest DroneGates.
+- [ ] `Ground` → **DesertSand** (a lighter, less yellow copy of the pack's `Sand`; the pack asset is untouched), 1200 × 1200 m. Its edge (600 m away) is far past where the fog is solid (~300 m), so it's never visible.
+- [ ] Everything new is under the root object **Outpost** (pack prefabs, prefab links kept):
+  - start pad: 3 × 3 `floor_2` tiles; landing pad: `floor_5` after the last frame (z ≈ 102);
+  - two `Battery_medium` "pylons" beside every frame (x = ±5.5);
+  - left: living modules `Corridor_X` ×2 + `Corridor_T` (x ≈ −17), containers;
+  - right: torpedo dock, capacitor, generators, `Battery_big`, stacked containers, shield generator;
+  - **two bridges over the corridor** (z = 34.5 and 64.5, deck at 10 m) with half-wall railings and cube pillars at x = ±13. The highest frame ends at 7 m and the third-person camera rises to ~9.5 m, so both stay under the deck;
+  - eight big silos (scaled `Cylinder_16_extended`) far away for the horizon.
+- [ ] Left out on purpose: plants and `hydroponic` (legacy *Nature* shaders, pink in URP), `projector*` and `Shield Core` (legacy particle shader).
+- [ ] **Flight corridor is clear:** no collider from Outpost in the box x ±4.4 m, y 0.3…9.5 m, z −5…105 m. The builder checks this and logs every hit.
+- [ ] **Sky without a seam:**
+  - `DesertSky.mat` is procedural with a neutral tint; the sun is warm.
+  - Fog is ExponentialSquared 0.006, almost solid by 300 m.
+  - Its colour is **sampled from the rendered horizon** of that sky, and the sky's below-horizon colour is set to the same value (two passes). So the ground haze and the sky meet without a line, from low height and from above.
+
+**[auto]** built through Unity MCP (2026-11-05):
+- 110 objects under Outpost, 0 missing scripts, 6 frames, drone at (0, 2.5, 0);
+- corridor check: 0 colliders in the flight box;
+- fog = sky ground = (0.875, 0.978, 0.998);
+- Console: no errors or warnings.
+
+Renders: in flight from behind the drone at frame 2, the horizon has no seam; from a 40 m overview there's no beige band any more, only a faint brighter haze line of the procedural sky. *Not checked in Play:* flying the full course here. The frame positions are the same as in DroneGates, so the numbers above (wind, drag, reachability) still hold.
+
 ## 5. Console
 - [ ] The whole run has **no errors (red) and no warnings (yellow)** in Console. Only the info logs from GateCourse. **[auto]** no errors or warnings during all the play tests above.
 
