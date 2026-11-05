@@ -67,6 +67,29 @@ Your motor drone scene `SampleScene` is left as it is. Tick each box yourself in
 - [ ] **R** restarts the scene. **[auto]** passed 1 → 0, drone back at (0, 2.5, 0).
 - [ ] Tip: fly slowly. Tap W, let it level, and brake with S before each frame. Without drag the speed doesn't stop growing by itself.
 
+## 4b. UX extras (branch `drone/ux`, started from `drone/air-physics`)
+Applied to the existing scene with **Tools → Drone → Add Finish Banner, FPV Camera, Transparent Frames** (safe to run again: nothing is duplicated). The full **Build** calls it too.
+- [ ] **Finish banner** `Canvas/FinishBanner` (bottom centre, 800 × 170, `FinishBanner` script):
+  - visible in **Edit mode** with sample text, so you can move and restyle it;
+  - in Play it's hidden until the finish. Then it shows **«ФИНИШ! Чистый пролёт!»** (green) or **«ФИНИШ — с касаниями»** (red), plus `Время: … с · Касаний: …`;
+  - it stays fully visible for `Show Time` = 4 s, then fades out over `Fade Time` = 1 s (CanvasGroup alpha);
+  - the result stays in the top-left panel;
+  - it doesn't block mouse clicks.
+- [ ] **Transparent frames:** `gate.mat` is URP Lit **Surface Type = Transparent** (Alpha blend, no depth write). `Gate` has **Alpha** = 0.4 (0 = invisible, 1 = solid). `Gate.SetColor` keeps that alpha, so the yellow/green/red/grey colours stay see-through. The bar **colliders are unchanged**, so touches still count.
+- [ ] **Camera switch C**, in your `DroneCamera`, new header *First Person (C)*:
+  - **C** moves the camera onto the drone's nose (`Drone/FpvAnchor` at (0, 0.05, 0.42), just in front of the red `Nose`). The camera turns with the body like a real FPV drone, tilted up by `First Person Up Tilt` = 15°. Otherwise, with the nose down ~30° in forward flight, you'd see only the ground;
+  - in first-person the mouse doesn't orbit, and the near clip plane is 0.05 m instead of 0.3 so close bars aren't cut;
+  - **C** again: back to the third-person rig, which kept following the drone the whole time.
+  - Without an anchor (e.g. the motor drone in `SampleScene`), C does nothing.
+- [ ] Controls panel has the line `C — камера: от 3-го / 1-го лица`.
+
+**[auto]** applied through Unity MCP (2026-11-05), scene saved:
+- `DroneCamera.firstPersonAnchor` = FpvAnchor at (0, 0.05, 0.42); one FinishBanner with all 4 references filled;
+- `gate.mat`: Surface = Transparent, queue 3000, alpha 0.4;
+- controls panel 560 × 430, all 319 characters visible.
+
+Edit-mode renders: frames see-through in the third-person view. The view from the nose shows the corridor through the transparent frames, and the banner sits bottom-centre without covering the «Воздух» panel. *In Play, not checked:* pressing C, the banner appearing and fading after a real finish.
+
 ## 5. Console
 - [ ] The whole run has **no errors (red) and no warnings (yellow)** in Console. Only the info logs from GateCourse. **[auto]** no errors or warnings during all the play tests above.
 

@@ -59,6 +59,7 @@ public static class DroneGatesSceneBuilder
         CreateCamera(drone.transform);
         CreateHud(course, drone);
         AddAirControls();
+        AddUxElements();
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         AddToBuildSettings();
@@ -250,6 +251,138 @@ public static class DroneGatesSceneBuilder
         serialized.FindProperty("autoLevel").objectReferenceValue = drone.GetComponent<DroneAutoLevel>();
         serialized.FindProperty("statusText").objectReferenceValue = status;
         serialized.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private const string FpvAnchorName = "FpvAnchor";
+    private const string CameraLine = "C — камера: от 3-го / 1-го лица";
+
+    // Ветка drone/ux в уже открытой сцене: баннер финиша, камера на носу (C), прозрачные перекладины.
+    // Можно запускать повторно — то, что уже есть, не дублируется
+    [MenuItem("Tools/Drone/Add Finish Banner, FPV Camera, Transparent Frames")]
+    public static void AddUxElements()
+    {
+        GameObject droneObject = GameObject.Find("Drone");
+        Canvas canvas = Object.FindAnyObjectByType<Canvas>();
+        GateCourse course = Object.FindAnyObjectByType<GateCourse>();
+        DroneCamera droneCamera = Object.FindAnyObjectByType<DroneCamera>();
+        if (droneObject == null || canvas == null || course == null || droneCamera == null)
+        {
+            Debug.LogError("Нужны Drone, Canvas, GateCourse и DroneCamera в открытой сцене");
+            return;
+        }
+
+        AddFpvAnchor(droneObject.transform, droneCamera);
+        if (Object.FindAnyObjectByType<FinishBanner>() == null) CreateFinishBanner(canvas.transform, course);
+        MakeGatesTransparent();
+        AddControlsLine(CameraLine);
+
+        EditorSceneManager.MarkSceneDirty(droneObject.scene);
+        Debug.Log("Добавлены баннер финиша, камера от первого лица (C) и прозрачные рамки — сохраните сцену");
+    }
+
+    // Точка на носу дрона чуть впереди красного Nose (он кончается на z = 0.4), чтобы нос не закрывал вид
+    private static void AddFpvAnchor(Transform drone, DroneCamera droneCamera)
+    {
+        Transform anchor = drone.Find(FpvAnchorName);
+        if (anchor == null)
+        {
+            anchor = new GameObject(FpvAnchorName).transform;
+            Undo.RegisterCreatedObjectUndo(anchor.gameObject, "Create FpvAnchor");
+            anchor.SetParent(drone, false);
+            anchor.localPosition = new Vector3(0f, 0.05f, 0.42f);
+            anchor.localRotation = Quaternion.identity;
+        }
+
+        SerializedObject serialized = new SerializedObject(droneCamera);
+        serialized.FindProperty("firstPersonAnchor").objectReferenceValue = anchor;
+        serialized.ApplyModifiedProperties();
+    }
+
+    private static void CreateFinishBanner(Transform canvas, GateCourse course)
+    {
+        // Внизу по центру; ширина 800, чтобы не залезать на панель «Воздух» слева снизу (она до x = 540)
+        Text unused = CreatePanel(canvas, "FinishBanner", new Vector2(0.5f, 0f), new Vector2(0f, 60f),
+            new Vector2(800f, 170f), "");
+        GameObject banner = unused.transform.parent.gameObject;
+        Object.DestroyImmediate(unused.gameObject); // у баннера свои два текста вместо одного общего
+        Undo.RegisterCreatedObjectUndo(banner, "Create FinishBanner");
+        CanvasGroup group = banner.AddComponent<CanvasGroup>();
+
+        // Пример текста для режима редактирования; во время игры баннер скрыт до финиша
+        Text title = CreateBannerText(banner.transform, "Title", "<color=#4c4>ФИНИШ! Чистый пролёт!</color>", 56,
+            new Vector2(0f, 0.45f), Vector2.one);
+        Text details = CreateBannerText(banner.transform, "Details", "Время: 0.00 с   ·   Касаний: 0", 32,
+            Vector2.zero, new Vector2(1f, 0.45f));
+
+        FinishBanner finish = banner.AddComponent<FinishBanner>();
+        SerializedObject serialized = new SerializedObject(finish);
+        serialized.FindProperty("course").objectReferenceValue = course;
+        serialized.FindProperty("group").objectReferenceValue = group;
+        serialized.FindProperty("titleText").objectReferenceValue = title;
+        serialized.FindProperty("detailsText").objectReferenceValue = details;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    // Текст баннера по центру, растянутый на свою полосу (anchorMin/anchorMax — доли высоты баннера)
+    private static Text CreateBannerText(Transform banner, string name, string content, int fontSize,
+        Vector2 anchorMin, Vector2 anchorMax)
+    {
+        GameObject textObject = new GameObject(name, typeof(RectTransform), typeof(Text));
+        textObject.transform.SetParent(banner, false);
+        RectTransform rect = textObject.GetComponent<RectTransform>();
+        rect.anchorMin = anchorMin;
+        rect.anchorMax = anchorMax;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+
+        Text text = textObject.GetComponent<Text>();
+        StyleText(text, content);
+        text.fontSize = fontSize;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.raycastTarget = false;
+        return text;
+    }
+
+    // Материал перекладин — URP Lit в режиме Transparent (то же, что Surface Type = Transparent в Inspector).
+    // Цвет и прозрачность во время игры задаёт Gate.SetColor; здесь alpha — для вида в режиме редактирования
+    private static void MakeGatesTransparent()
+    {
+        Material material = LoadMaterial("gate", new Color(0.9f, 0.9f, 0.9f));
+        Undo.RecordObject(material, "Transparent gate material");
+
+        material.SetFloat("_Surface", 1f);   // 1 — Transparent
+        material.SetFloat("_Blend", 0f);     // 0 — Alpha: обычное смешивание по прозрачности
+        material.SetOverrideTag("RenderType", "Transparent");
+        material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        material.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+        material.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        material.SetFloat("_ZWrite", 0f);    // прозрачное не пишет глубину — иначе закрывало бы то, что за рамкой
+        material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        material.SetShaderPassEnabled("DepthOnly", false);
+        material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+
+        Color color = material.color;
+        color.a = 0.4f; // как _alpha по умолчанию в Gate
+        material.color = color;
+        EditorUtility.SetDirty(material);
+        AssetDatabase.SaveAssets();
+    }
+
+    private static void AddControlsLine(string line)
+    {
+        GameObject controls = GameObject.Find("ControlsPanel");
+        if (controls == null) return;
+
+        Text text = controls.GetComponentInChildren<Text>();
+        if (text.text.Contains(line)) return;
+
+        Undo.RecordObject(text, "Controls text");
+        text.text += "\n" + line;
+        // Ещё одна строка (~26 px) — панель выше, чтобы ничего не обрезалось
+        RectTransform rect = controls.GetComponent<RectTransform>();
+        Undo.RecordObject(rect, "Resize ControlsPanel");
+        rect.sizeDelta += new Vector2(0f, 30f);
     }
 
     // Панель «Воздух» + частицы ветра + EventSystem в уже открытой сцене (Drone с DroneAirDrag и Canvas должны быть).
