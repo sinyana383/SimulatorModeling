@@ -17,10 +17,7 @@ public class DroneAirDrag : MonoBehaviour
 
     [Header("Ветер")]
     [SerializeField] private bool wind = false;
-    [SerializeField] private Vector3 windVelocity = new Vector3(4f, 0f, 0f);  // м/с, постоянная часть, боковой (поперёк коридора)
-    // Порывы: к постоянному ветру добавляется плавный шум Перлина до ±gustStrength по каждой оси
-    [SerializeField, Min(0f)] private float gustStrength = 0f;              // м/с, 0 — без порывов
-    [SerializeField, Min(0.01f)] private float gustFrequency = 0.3f;        // Гц, как часто меняются порывы
+    [SerializeField] private Vector3 windVelocity = new Vector3(4f, 0f, 0f);  // м/с, по умолчанию боковой (поперёк коридора)
 
     private Rigidbody body;
 
@@ -28,7 +25,6 @@ public class DroneAirDrag : MonoBehaviour
     public bool DragEnabled { get => drag; set => drag = value; }
     public bool WindEnabled { get => wind; set => wind = value; }
     public Vector3 WindVelocity { get => windVelocity; set => windVelocity = value; }
-    public float GustStrength { get => gustStrength; set => gustStrength = Mathf.Max(0f, value); }
     public Vector3 CurrentWind { get; private set; }
     public Vector3 DragForce { get; private set; }
 
@@ -51,24 +47,11 @@ public class DroneAirDrag : MonoBehaviour
 
     private void FixedUpdate()
     {
-        CurrentWind = wind ? WindAt(Time.fixedTime) : Vector3.zero;
+        CurrentWind = wind ? windVelocity : Vector3.zero;
         DragForce = drag ? ComputeDrag(body.linearVelocity - CurrentWind) : Vector3.zero;
 
         // Сила в центре масс — момента нет, наклон по-прежнему задают только пилот и стабилизатор
         if (drag) body.AddForce(DragForce, ForceMode.Force);
-    }
-
-    private Vector3 WindAt(float time)
-    {
-        if (gustStrength <= 0f) return windVelocity;
-
-        // PerlinNoise даёт 0..1, переводим в -1..1; разные сдвиги по y — независимые порывы по осям
-        float t = time * gustFrequency;
-        Vector3 gust = new Vector3(
-            Mathf.PerlinNoise(t, 0.1f) * 2f - 1f,
-            (Mathf.PerlinNoise(t, 3.7f) * 2f - 1f) * 0.3f,   // вертикальные порывы слабее
-            Mathf.PerlinNoise(t, 7.3f) * 2f - 1f);
-        return windVelocity + gust * gustStrength;
     }
 
     private Vector3 ComputeDrag(Vector3 relativeVelocity)

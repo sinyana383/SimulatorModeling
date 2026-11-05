@@ -218,7 +218,8 @@ public static class DroneGatesSceneBuilder
 
     private static void CreateHud(GateCourse course, Rigidbody drone)
     {
-        GameObject canvasObject = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler));
+        // GraphicRaycaster обязателен: без него EventSystem не находит под мышью ни одной галочки и ползунка
+        GameObject canvasObject = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
         CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -271,6 +272,8 @@ public static class DroneGatesSceneBuilder
         }
 
         CreateEventSystem();
+        // Старые сцены собраны без GraphicRaycaster — мышь не видела UI
+        if (!canvas.TryGetComponent(out GraphicRaycaster _)) Undo.AddComponent<GraphicRaycaster>(canvas.gameObject);
         CreateWindPanel(canvas.transform, airDrag);
         CreateWindParticles(airDrag);
 
@@ -307,19 +310,22 @@ public static class DroneGatesSceneBuilder
 
         Toggle dragToggle = CreateToggle(panel, resources, "DragToggle", "Сопротивление воздуха (G)", -50f);
         Toggle windToggle = CreateToggle(panel, resources, "WindToggle", "Ветер (V)", -85f);
-        Text directionLabel = CreateLabel(panel, "DirectionLabel", "Направление: 90° (вправо)", -122f);
-        Slider directionSlider = CreateSlider(panel, resources, "DirectionSlider", -155f);
-        Text speedLabel = CreateLabel(panel, "SpeedLabel", "Скорость: 4.0 м/с", -182f);
-        Slider speedSlider = CreateSlider(panel, resources, "SpeedSlider", -215f);
-        Text gustLabel = CreateLabel(panel, "GustLabel", "Порывы: ±0.0 м/с", -242f);
-        Slider gustSlider = CreateSlider(panel, resources, "GustSlider", -275f);
-        Text currentLabel = CreateLabel(panel, "CurrentLabel", "Ветер выключен", -302f);
-        currentLabel.rectTransform.sizeDelta = new Vector2(480f, 56f);
+        // Ветер задаётся вектором: по ползунку на каждую ось мира (X — вправо, Y — вверх, Z — вдоль коридора)
+        Vector3 wind = airDrag.WindVelocity;
+        Text windXLabel = CreateLabel(panel, "WindXLabel", $"X = {wind.x:F1} м/с", -122f);
+        Slider windXSlider = CreateSlider(panel, resources, "WindXSlider", -155f);
+        Text windYLabel = CreateLabel(panel, "WindYLabel", $"Y = {wind.y:F1} м/с", -182f);
+        Slider windYSlider = CreateSlider(panel, resources, "WindYSlider", -215f);
+        Text windZLabel = CreateLabel(panel, "WindZLabel", $"Z = {wind.z:F1} м/с", -242f);
+        Slider windZSlider = CreateSlider(panel, resources, "WindZSlider", -275f);
+        Text noteLabel = CreateLabel(panel, "NoteLabel", "", -302f);
+        noteLabel.rectTransform.sizeDelta = new Vector2(480f, 56f);
 
-        // Значения в Edit mode — как у DroneAirDrag по умолчанию, чтобы панель и в редакторе выглядела правдиво
-        SetSlider(directionSlider, 0f, 360f, 90f);
-        SetSlider(speedSlider, 0f, 10f, 4f);
-        SetSlider(gustSlider, 0f, 3f, 0f);
+        // Значения в Edit mode — из DroneAirDrag, чтобы панель и в редакторе показывала правду.
+        // Диапазоны те же, что выставит WindPanel.Start: ±10 м/с по горизонтали, ±3 м/с по вертикали
+        SetSlider(windXSlider, -10f, 10f, wind.x);
+        SetSlider(windYSlider, -3f, 3f, wind.y);
+        SetSlider(windZSlider, -10f, 10f, wind.z);
         dragToggle.isOn = airDrag.DragEnabled;
         windToggle.isOn = airDrag.WindEnabled;
 
@@ -328,13 +334,13 @@ public static class DroneGatesSceneBuilder
         serialized.FindProperty("airDrag").objectReferenceValue = airDrag;
         serialized.FindProperty("dragToggle").objectReferenceValue = dragToggle;
         serialized.FindProperty("windToggle").objectReferenceValue = windToggle;
-        serialized.FindProperty("directionSlider").objectReferenceValue = directionSlider;
-        serialized.FindProperty("speedSlider").objectReferenceValue = speedSlider;
-        serialized.FindProperty("gustSlider").objectReferenceValue = gustSlider;
-        serialized.FindProperty("directionLabel").objectReferenceValue = directionLabel;
-        serialized.FindProperty("speedLabel").objectReferenceValue = speedLabel;
-        serialized.FindProperty("gustLabel").objectReferenceValue = gustLabel;
-        serialized.FindProperty("currentLabel").objectReferenceValue = currentLabel;
+        serialized.FindProperty("windXSlider").objectReferenceValue = windXSlider;
+        serialized.FindProperty("windYSlider").objectReferenceValue = windYSlider;
+        serialized.FindProperty("windZSlider").objectReferenceValue = windZSlider;
+        serialized.FindProperty("windXLabel").objectReferenceValue = windXLabel;
+        serialized.FindProperty("windYLabel").objectReferenceValue = windYLabel;
+        serialized.FindProperty("windZLabel").objectReferenceValue = windZLabel;
+        serialized.FindProperty("noteLabel").objectReferenceValue = noteLabel;
         serialized.ApplyModifiedPropertiesWithoutUndo();
     }
 

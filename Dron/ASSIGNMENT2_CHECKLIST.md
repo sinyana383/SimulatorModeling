@@ -39,15 +39,15 @@ Your motor drone scene `SampleScene` is left as it is. Tick each box yourself in
 ## 2b. Air drag and wind (optional extra, branch `drone/air-physics`)
 `DroneAirDrag` on `Drone`: F = −½·ρ·C<sub>d</sub>·A·|v<sub>rel</sub>|·v<sub>rel</sub>, v<sub>rel</sub> = v − wind (same formula as `QuadraticDrag` in Cannon). ρ = 1.225, C<sub>d</sub> = 1. A is the box's area facing the airflow: sides 0.6 × 0.15 = 0.09 m², top 0.6 × 0.6 = 0.36 m². A tilted drone shows part of its top to the flow. Applied at the centre of mass, so it adds no torque.
 - [ ] Scene: `Drone` has **DroneAirDrag**. Controls panel lists **G** and **V**. **[auto]** (see 0b).
-- [ ] **Panel «Воздух»** (bottom-left, visible in Edit mode too; `WindPanel` script):
+- [ ] **Panel «Воздух»** (bottom-left, visible in Edit mode too; `WindPanel` script). **Clickable with the mouse**: the Canvas has a `GraphicRaycaster` (it was missing, so the mouse didn't reach the UI):
   - checkboxes **Сопротивление воздуха (G)** and **Ветер (V)**. They follow the keys: press G or V and the tick changes;
-  - sliders **Направление** 0–360° (where the wind blows *to*: 0° = along the corridor +Z, 90° = right +X, 180° = head-on, 270° = left), **Скорость** 0–10 m/s, **Порывы** ±0–3 m/s;
-  - the line **Сейчас: (x, y, z) м/с** shows the wind this moment, gusts included. With drag off it adds "без сопротивления ветер не действует": wind pushes only through drag.
+  - the wind as a **vector**, one slider per world axis: **X** −10…+10 m/s (right), **Y** −3…+3 m/s (up; limited, because 7 m/s² of climb can't beat a strong vertical wind), **Z** −10…+10 m/s (along the corridor). No gusts;
+  - with wind on and drag off it says "без сопротивления ветер не действует": wind pushes only through drag.
 
-  **[auto]** all 10 references filled, Edit-mode render: panel shows the defaults (90° вправо, 4.0 m/s, ±0.0).
+  **[auto]** panel rebuilt through Unity MCP (2026-11-05): Canvas has `GraphicRaycaster`, EventSystem uses `InputSystemUIInputModule` (`DefaultInputActions`, UI/Point + UI/Click), all 10 WindPanel references filled, one panel. Edit-mode render: X = 4.0, Y = 0.0, Z = 0.0, sliders in the right places. *Real mouse clicks in Play mode: not checked, please try.*
 - [ ] After clicking a slider or a checkbox, **W/A/S/D and Space still fly the drone**: keyboard navigation is off on the controls, and the selection is cleared once the mouse button is released. *Not checked: needs real key presses.*
-- [ ] Defaults: drag **on**, wind **off**, wind (4, 0, 0) m/s (sideways across the corridor), gusts 0. Gusts are smooth Perlin noise around the steady wind.
-- [ ] **Wind particles** (`WindParticles`): small semi-transparent blue-grey streaks in a 24 × 8 × 24 m box around the drone. They fly at the wind's speed in world space and stretch along it. More wind gives more particles (25 per second per 1 m/s). Wind off: no new ones, the old ones fade out. With gusts the streaks change speed. **[auto]** Edit-mode preview with wind 4 m/s → 299 particles after 3 s, visible as faint streaks on the white ground. Check how they look in Play yourself.
+- [ ] Defaults: drag **on**, wind **off**, wind (4, 0, 0) m/s (sideways across the corridor).
+- [ ] **Wind particles** (`WindParticles`): small semi-transparent blue-grey streaks in a 24 × 8 × 24 m box around the drone. They fly at the wind's speed in world space and stretch along it. More wind gives more particles (25 per second per 1 m/s). Wind off: no new ones, the old ones fade out. A moved slider changes the streaks at once. **[auto]** Edit-mode preview with wind 4 m/s → 299 particles after 3 s, visible as faint streaks on the white ground. Check how they look in Play yourself.
 - [ ] Hold W with drag on: speed stops growing at about **6.5 m/s** (top speed). Drag off: it keeps growing (45 m/s after 10 s). **[auto]** in the Editor: a copy of the drone with the tilt locked at 28.6°, the real `DroneLift` + `DroneAirDrag` code, 500 physics steps. Drag: v = (0, −1.66, 6.49) m/s. No drag: (0, −11.97, 46.96) m/s. Matches the calculation (6.50 / −1.66).
 - [ ] Space with drag: climbs at most ≈ **5.6 m/s** (drag off: +7 m/s every second). Ctrl: falls at most ≈ 5.6 m/s. *Calculation only.*
 - [ ] W for 2 s, then release: 5.2 m/s → 1.6 m/s 3 s later → the drone coasts to a stop by itself. *Calculation only.*
@@ -80,8 +80,8 @@ Your motor drone scene `SampleScene` is left as it is. Tick each box yourself in
 - `Assets/Scripts/DroneAutoLevel.cs`: works **with or without** DroneMixer; added `Stabilize` + **T** toggle.
 - `Assets/Scripts/Gates/Gate.cs`, `GateCourse.cs`: helper from the task, plus bar-touch counting (`Touches`, `Clean`, red colour).
 - `Assets/Scripts/Gates/DroneGateContact.cs`: on the drone, reports a bar collision to its Gate.
-- `Assets/Scripts/DroneAirDrag.cs` (branch `drone/air-physics`): quadratic drag + wind + optional gusts, **G** / **V** toggles, setters for the panel.
-- `Assets/Scripts/UI/WindPanel.cs`: the «Воздух» panel (toggles + direction/speed/gust sliders).
+- `Assets/Scripts/DroneAirDrag.cs` (branch `drone/air-physics`): quadratic drag + constant wind vector, **G** / **V** toggles, setters for the panel.
+- `Assets/Scripts/UI/WindPanel.cs`: the «Воздух» panel (toggles + wind X/Y/Z sliders).
 - `Assets/Scripts/WindParticles.cs`: wind streaks around the drone.
 - Builder: new menu **Tools → Drone → Add Wind Panel And Particles** (also called by Build); creates an `EventSystem` with `InputSystemUIInputModule`.
 - `Assets/Scripts/UI/GateHud.cs`: HUD (frames, timer, touches, stabilizer, height/speed/tilt) + **R** restart. Uses UI `Text`, because TMP Essentials aren't imported in this project.
