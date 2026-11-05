@@ -60,6 +60,7 @@ public static class DroneGatesSceneBuilder
         CreateHud(course, drone);
         AddAirControls();
         AddUxElements();
+        UseDroneModel();
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         AddToBuildSettings();
@@ -251,6 +252,67 @@ public static class DroneGatesSceneBuilder
         serialized.FindProperty("autoLevel").objectReferenceValue = drone.GetComponent<DroneAutoLevel>();
         serialized.FindProperty("statusText").objectReferenceValue = status;
         serialized.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private const string DroneModelPath = "Assets/Models/DroneModel.fbx";
+    private static readonly string[] PlaceholderParts = { "Body", "Rotor1", "Rotor2", "Rotor3", "Rotor4", "Nose" };
+    private static readonly string[] PropellerNames =
+        { "Propeller_FrontLeft", "Propeller_FrontRight", "Propeller_BackLeft", "Propeller_BackRight" };
+
+    // Ветка drone/model: вместо примитивов-заглушек — модель из Blender (Assets/Models/DroneModel.fbx).
+    // Модель уменьшена так, что вместе с винтами помещается в BoxCollider 0.6 × 0.15 × 0.6 — физика та же,
+    // а касание рамки видно ровно тогда, когда его засчитывают. Заглушки не удаляются, а прячутся в PlaceholderVisual
+    [MenuItem("Tools/Drone/Use Drone Model")]
+    public static void UseDroneModel()
+    {
+        GameObject drone = GameObject.Find("Drone");
+        GameObject asset = AssetDatabase.LoadAssetAtPath<GameObject>(DroneModelPath);
+        if (drone == null || asset == null)
+        {
+            Debug.LogError($"Нужны Drone в открытой сцене и {DroneModelPath}");
+            return;
+        }
+        if (drone.transform.Find("DroneModel") != null) return;
+
+        // Примитивы-заглушки — в отдельный выключенный объект: включите его, чтобы вернуть старый вид
+        GameObject placeholder = new GameObject("PlaceholderVisual");
+        Undo.RegisterCreatedObjectUndo(placeholder, "Create PlaceholderVisual");
+        placeholder.transform.SetParent(drone.transform, false);
+        foreach (string part in PlaceholderParts)
+        {
+            Transform child = drone.transform.Find(part);
+            if (child != null) Undo.SetTransformParent(child, placeholder.transform, "Move placeholder");
+        }
+        placeholder.SetActive(false);
+
+        // Модель — дочерний объект без поворота и сдвига: её +Z совпадает с «вперёд» корня (так экспортирована)
+        GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(asset, drone.transform);
+        Undo.RegisterCreatedObjectUndo(model, "Create DroneModel");
+        model.name = "DroneModel";
+        model.transform.localPosition = Vector3.zero;
+        model.transform.localRotation = Quaternion.identity;
+        model.transform.localScale = Vector3.one;
+
+        // Камера от первого лица — у объектива красной камеры спереди (модель кончается на z ≈ 0.17)
+        Transform anchor = drone.transform.Find(FpvAnchorName);
+        if (anchor != null)
+        {
+            Undo.RecordObject(anchor, "Move FpvAnchor");
+            anchor.localPosition = new Vector3(0f, 0.06f, 0.18f);
+        }
+
+        // Не через ??: в редакторе GetComponent вместо null возвращает «пустышку», и ?? её не заменит
+        if (!drone.TryGetComponent(out PropellerSpin spin)) spin = Undo.AddComponent<PropellerSpin>(drone);
+        SerializedObject serialized = new SerializedObject(spin);
+        serialized.FindProperty("lift").objectReferenceValue = drone.GetComponent<DroneLift>();
+        SerializedProperty propellers = serialized.FindProperty("propellers");
+        propellers.arraySize = PropellerNames.Length;
+        for (int i = 0; i < PropellerNames.Length; i++)
+            propellers.GetArrayElementAtIndex(i).objectReferenceValue = model.transform.Find(PropellerNames[i]);
+        serialized.ApplyModifiedProperties();
+
+        EditorSceneManager.MarkSceneDirty(drone.scene);
+        Debug.Log("Дрон теперь с моделью DroneModel; заглушки спрятаны в Drone/PlaceholderVisual — сохраните сцену");
     }
 
     private const string FpvAnchorName = "FpvAnchor";

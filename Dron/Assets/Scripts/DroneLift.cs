@@ -10,6 +10,9 @@ public class DroneLift : MonoBehaviour
 
     private Rigidbody body;
 
+    // Текущая тяга (ускорение, м/с²) — по ней крутятся винты модели (PropellerSpin)
+    public float Acceleration { get; private set; }
+
     private void Awake()
     {
         body = GetComponent<Rigidbody>();
@@ -28,6 +31,7 @@ public class DroneLift : MonoBehaviour
 
         // -Physics.gravity.y вместо 9.81: висим при любой гравитации. Max(0) — моторы вниз не тянут
         float acceleration = Mathf.Max(0f, -Physics.gravity.y + climb * climbAcceleration);
+        Acceleration = acceleration;
         // Relative — Vector3.up в осях корпуса: наклонил дрон — наклонилась и тяга, появилась горизонтальная часть
         body.AddRelativeForce(Vector3.up * acceleration, ForceMode.Acceleration);
     }

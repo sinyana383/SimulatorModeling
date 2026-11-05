@@ -116,6 +116,35 @@ Scene `Assets/Scenes/DroneOutpost.unity`, built by **Tools → Drone → Build D
 
 Renders: in flight from behind the drone at frame 2, the horizon has no seam; from a 40 m overview there's no beige band any more, only a faint brighter haze line of the procedural sky. *Not checked in Play:* flying the full course here. The frame positions are the same as in DroneGates, so the numbers above (wind, drag, reachability) still hold.
 
+## 4d. Drone model from Blender (branch `drone/model`)
+- [ ] Source: your `D:\Projects\BlenderProjects\Drone.blend` (**unchanged**). All work is in the copy `D:\Projects\BlenderProjects\Drone_game.blend`.
+- [ ] **Optimized:**
+  - 4,506 → **2,382** triangles;
+  - about 70 objects (the glTF hierarchy of empties) → **5 meshes**: `DroneBody` + 4 propellers;
+  - removed the parts you can't see at drone size: internal electronics (PCB, capacitor), thin wires, small white blocks, and the antenna (it would stick ~13 cm above the collider);
+  - negative glTF scales baked in, with the faces flipped where needed, so no inside-out normals;
+  - smooth shading by angle (35°).
+- [ ] **Materials = placeholder colours:** `indigo` frame and battery, `orange` motors and propellers (like the placeholder rotors), `red` front camera and GoPro (the "nose", shows forward), `whilte` small buttons. In Unity they're remapped by name to your `Assets/Materials/*.mat`.
+- [ ] **Size and axes:**
+  - scale 0.0918, so the whole model including propellers fits the BoxCollider footprint 0.6 × 0.6 m (x ±0.30, z ±0.26, y −0.02…+0.08);
+  - the physics is unchanged, and a touch on a frame shows on screen exactly when it counts;
+  - FBX `Assets/Models/DroneModel.fbx`: front = Unity **+Z**, rotation 0, scale 1. `Propeller_FrontLeft` at (−0.18, 0.01, +0.14);
+  - import: no animation, cameras, lights or colliders.
+- [ ] Each propeller has its pivot on its motor axis and is its own object. **PropellerSpin** on `Drone` turns them in proportion to the thrust (`DroneLift.Acceleration`, 5 rev/s at hover), with diagonals turning the same way.
+- [ ] Scenes:
+  - **Tools → Drone → Use Drone Model** adds `Drone/DroneModel`;
+  - it moves the primitives into `Drone/PlaceholderVisual` (switched **off**, switch it on to go back);
+  - it moves `FpvAnchor` to the red camera's lens (0, 0.06, 0.18);
+  - Build DroneGates calls it too, and DroneOutpost copies DroneGates.
+
+**[auto]** (2026-11-05, Blender MCP + Unity MCP):
+- Blender preview render: colours as above, red camera at the front;
+- Unity import: identity rotation, scale 1, front +Z, all 5 renderers use `Assets/Materials/*.mat`;
+- DroneGates and DroneOutpost: model in, placeholders hidden (6 parts), PropellerSpin with 4/4 propellers and `Lift`, FpvAnchor (0, 0.06, 0.18), still **1** collider on the drone; both scenes saved;
+- renders: close-up OK; the first-person view shows no part of the drone's own body; Console has no errors.
+
+*In Play, not checked:* the propellers spinning faster on Space and slower on Ctrl.
+
 ## 5. Console
 - [ ] The whole run has **no errors (red) and no warnings (yellow)** in Console. Only the info logs from GateCourse. **[auto]** no errors or warnings during all the play tests above.
 
