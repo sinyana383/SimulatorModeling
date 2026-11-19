@@ -37,6 +37,10 @@ public class AeroSurfaceGroupOne : MonoBehaviour
     // 0 — поток обтекает плавно, 1 — глубокий срыв (читает HUD для индикатора «СВАЛИВАНИЕ»)
     public float StallDepth { get; private set; }
 
+    // Последние посчитанные силы, Н (для отладки и HUD)
+    public float Lift { get; private set; }
+    public float Drag { get; private set; }
+
     private void Awake()
     {
         if (_body == null)
@@ -50,12 +54,14 @@ public class AeroSurfaceGroupOne : MonoBehaviour
         // и сам создаёт восстанавливающую силу — отсюда устойчивость и демпфирование.
         // Аэродинамике важна скорость относительно воздуха: вычитаем ветер
         Vector3 velocity = _body.GetPointVelocity(position);
-        if (_wind != null) velocity -= _wind.Velocity;
+        // Ветер в ЭТОЙ точке: общий + зоны турбулентности (у левого и правого крыла он чуть разный)
+        if (_wind != null) velocity -= _wind.WindAt(position);
         float speed = velocity.magnitude;
         // Без скорости направление потока не определено
         if (speed < 0.5f)
         {
             StallDepth = 0f;
+            Lift = Drag = 0f;
             return;
         }
 
@@ -75,8 +81,12 @@ public class AeroSurfaceGroupOne : MonoBehaviour
         StallDepth = stallDepth;
 
         float qS = AeroMath.DynamicPressure(speed) * _area;
+        // Галочка «Сопротивление» на панели «Воздух» (G) выключает D — подъёмная сила остаётся
+        bool drag = _wind == null || _wind.DragEnabled;
+        Lift = qS * cl;
+        Drag = drag ? qS * cd : 0f;
         // Подъёмная — поперёк потока, сопротивление — против движения точки
-        Vector3 force = liftAxis * (qS * cl) - flowDir * (qS * cd);
+        Vector3 force = liftAxis * Lift - flowDir * Drag;
         _body.AddForceAtPosition(force, position, ForceMode.Force);
     }
 }

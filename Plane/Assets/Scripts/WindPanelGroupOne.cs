@@ -3,46 +3,52 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// Панель «Ветер» (Canvas в сцене, слева снизу): галочка «Ветер», три ползунка направления (вектор в осях мира)
-// и ползунок силы, м/с. Галочки и ползунки собраны в сцене — их видно в режиме редактирования;
-// скрипт во время игры передаёт значения в PlaneWindGroupOne (как WindPanel у дрона и GameHud у пушки)
+// Панель «Воздух» (Canvas в сцене, слева снизу) — как панель «Ядро и ветер» у пушки и «Воздух» у дрона:
+//   галочки «Сопротивление» (вкл), «Ветер» (выкл), «Турбулентность зон» (вкл), «Рули» (видимые щитки);
+//   три ползунка — вектор общего ветра по осям мира, м/с (X — вправо, Y — вверх, Z — вдоль полосы).
+// Галочки и ползунки собраны в сцене — их видно в режиме редактирования; скрипт во время игры передаёт значения
+// в PlaneWindGroupOne. Клавиши G / V / T делают то же самое — галочки просто повторяют состояние
 public class WindPanelGroupOne : MonoBehaviour
 {
     [SerializeField] private PlaneWindGroupOne _wind;
-    [SerializeField] private Toggle _windToggle;
+    [SerializeField] private PlaneControlSurfaceVisualGroupOne _flaps;
 
-    [Header("Направление (оси мира)")]
+    [Header("Галочки")]
+    [SerializeField] private Toggle _dragToggle;
+    [SerializeField] private Toggle _windToggle;
+    [SerializeField] private Toggle _turbulenceToggle;
+    [SerializeField] private Toggle _flapsToggle;
+
+    [Header("Ветер, м/с (оси мира)")]
     [SerializeField] private Slider _directionXSlider;
     [SerializeField] private Slider _directionYSlider;
     [SerializeField] private Slider _directionZSlider;
     [SerializeField] private Text _directionXLabel;
     [SerializeField] private Text _directionYLabel;
     [SerializeField] private Text _directionZLabel;
-
-    [Header("Сила")]
-    [SerializeField] private Slider _speedSlider;
-    [SerializeField] private Text _speedLabel;
     [SerializeField] private Text _resultLabel;
-    [SerializeField] private float _maxSpeed = 15f;          // м/с; ~40% от скорости полёта — уже ощутимо
+    [SerializeField] private float _maxWind = 15f;          // м/с, X и Z: от −max до +max (как у пушки)
+    [SerializeField] private float _maxVerticalWind = 5f;   // м/с, Y: сильный вертикальный ветер не даст лететь
 
     private void Start()
     {
         if (_wind == null) return;
 
         // Начальные значения — из того, что задано в инспекторе у PlaneWindGroupOne
-        Vector3 direction = _wind.Direction;
-        SetupSlider(_directionXSlider, -1f, 1f, direction.x);
-        SetupSlider(_directionYSlider, -1f, 1f, direction.y);
-        SetupSlider(_directionZSlider, -1f, 1f, direction.z);
-        SetupSlider(_speedSlider, 0f, _maxSpeed, _wind.Speed);
-        _windToggle.SetIsOnWithoutNotify(_wind.Enabled);
+        Vector3 wind = _wind.WindVelocity;
+        SetupSlider(_directionXSlider, -_maxWind, _maxWind, wind.x);
+        SetupSlider(_directionYSlider, -_maxVerticalWind, _maxVerticalWind, wind.y);
+        SetupSlider(_directionZSlider, -_maxWind, _maxWind, wind.z);
+        SyncToggles();
 
-        // Игрок двигает ползунок — Unity вызывает функцию с новым значением
+        // Игрок щёлкает галочку или двигает ползунок — Unity вызывает функцию с новым значением
+        _dragToggle.onValueChanged.AddListener(on => _wind.DragEnabled = on);
         _windToggle.onValueChanged.AddListener(on => _wind.Enabled = on);
+        _turbulenceToggle.onValueChanged.AddListener(on => _wind.TurbulenceEnabled = on);
+        if (_flapsToggle != null && _flaps != null) _flapsToggle.onValueChanged.AddListener(on => _flaps.Visible = on);
         _directionXSlider.onValueChanged.AddListener(_ => ApplyWind());
         _directionYSlider.onValueChanged.AddListener(_ => ApplyWind());
         _directionZSlider.onValueChanged.AddListener(_ => ApplyWind());
-        _speedSlider.onValueChanged.AddListener(_ => ApplyWind());
     }
 
     private static void SetupSlider(Slider slider, float min, float max, float value)
@@ -52,26 +58,34 @@ public class WindPanelGroupOne : MonoBehaviour
         slider.SetValueWithoutNotify(value);
     }
 
+    // SetIsOnWithoutNotify — поставить галочку, не вызывая обработчик (G / V / T могли переключить с клавиатуры)
+    private void SyncToggles()
+    {
+        _dragToggle.SetIsOnWithoutNotify(_wind.DragEnabled);
+        _windToggle.SetIsOnWithoutNotify(_wind.Enabled);
+        _turbulenceToggle.SetIsOnWithoutNotify(_wind.TurbulenceEnabled);
+        if (_flapsToggle != null && _flaps != null) _flapsToggle.SetIsOnWithoutNotify(_flaps.Visible);
+    }
+
     private void ApplyWind()
     {
-        _wind.Direction = new Vector3(_directionXSlider.value, _directionYSlider.value, _directionZSlider.value);
-        _wind.Speed = _speedSlider.value;
+        _wind.WindVelocity = new Vector3(_directionXSlider.value, _directionYSlider.value, _directionZSlider.value);
     }
 
     private void Update()
     {
         if (_wind == null) return;
 
-        _directionXLabel.text = $"X = {_directionXSlider.value:F2} (вправо)";
-        _directionYLabel.text = $"Y = {_directionYSlider.value:F2} (вверх)";
-        _directionZLabel.text = $"Z = {_directionZSlider.value:F2} (вдоль полосы)";
-        _speedLabel.text = $"Сила: {_speedSlider.value:F1} м/с";
+        SyncToggles();
+        _directionXLabel.text = $"X = {_directionXSlider.value:F1} м/с (вправо)";
+        _directionYLabel.text = $"Y = {_directionYSlider.value:F1} м/с (вверх)";
+        _directionZLabel.text = $"Z = {_directionZSlider.value:F1} м/с (вдоль полосы)";
 
-        // Итоговый вектор — то, что вычитается из скорости каждой поверхности
         Vector3 v = _wind.Velocity;
-        _resultLabel.text = !_wind.Enabled ? "<color=#aaa>ветер выключен</color>"
-            : _wind.Direction == Vector3.zero ? "<color=#e44>направление (0, 0, 0) — штиль</color>"
-            : $"<color=#6cf>Ветер: ({v.x:F1}, {v.y:F1}, {v.z:F1}) м/с</color>";
+        string text = !_wind.Enabled ? "<color=#aaa>общий ветер выключен</color>"
+            : $"<color=#6cf>Ветер: ({v.x:F1}, {v.y:F1}, {v.z:F1}) м/с, |w| = {v.magnitude:F1}</color>";
+        if (!_wind.DragEnabled) text += "\n<color=#e44>сопротивление выключено</color>";
+        _resultLabel.text = text;
 
         ReleaseUiFocus();
     }

@@ -20,6 +20,15 @@ public class PlaneHudGroupOne : MonoBehaviour
     [Tooltip("Необязательно: маршрут из рамок с посадкой.")]
     [SerializeField] private PlaneCourseGroupOne _course;
 
+    [Header("Игра: счёт и прочность (необязательно)")]
+    [SerializeField] private PlaneScoreGroupOne _score;
+    [SerializeField] private PlaneHealthGroupOne _health;
+    [SerializeField] private Text _scoreText;          // «СЧЁТ / Точность», как у пушки
+    [SerializeField] private UnityEngine.UI.Image _healthFill;   // полоска прочности (Image Type = Filled)
+    [SerializeField] private Text _healthText;
+    [SerializeField] private Text _messageText;        // по центру: «+3 бонус», «САМОЛЁТ РАЗБИТ»
+    [SerializeField, Min(0f)] private float _messageTime = 2f;
+
     private Rigidbody _body;
     private Vector3 _previousVelocity;
     private float _gForce = 1f;
@@ -51,6 +60,7 @@ public class PlaneHudGroupOne : MonoBehaviour
             return;
         }
 
+        UpdateGameUi();
         if (_statusText == null) return;
         _statusText.text = BuildStatus();
     }
@@ -59,7 +69,8 @@ public class PlaneHudGroupOne : MonoBehaviour
     {
         Vector3 v = _body.linearVelocity;
         // Воздушная скорость — относительно воздуха (её «чувствуют» крылья), путевая — относительно земли
-        Vector3 windVelocity = _wind != null ? _wind.Velocity : Vector3.zero;
+        // Ветер в точке самолёта: общий + зона турбулентности, если мы в ней
+        Vector3 windVelocity = _wind != null ? _wind.WindAt(transform.position) : Vector3.zero;
         Vector3 air = v - windVelocity;
         // Угол атаки корпуса — между хордой (forward) и потоком, а не тангаж; поток — воздушная скорость
         float aoa = AeroMath.AngleOfAttack(transform.InverseTransformDirection(air)) * Mathf.Rad2Deg;
@@ -80,7 +91,54 @@ public class PlaneHudGroupOne : MonoBehaviour
                $"Газ: {_controller.ThrottleLevel * 100f:0} %   Тяга: {_engine.Thrust / 1000f:0.00} кН\n" +
                $"Крен: {roll:0}°   Тангаж: {pitch:0}°   Курс: {transform.eulerAngles.y:0}°\n" +
                $"Перегрузка: {_gForce:0.0} g" +
-               (_wind != null ? $"   Ветер: {windVelocity.magnitude:0.0} м/с" : "") + stall + CourseStatus();
+               (_wind != null ? $"   Ветер: {windVelocity.magnitude:0.0} м/с" : "") + ZoneStatus() + stall + CourseStatus();
+    }
+
+    // Зона турбулентности, в которой сейчас самолёт
+    private string ZoneStatus()
+    {
+        PlaneTurbulenceZoneGroupOne zone = _wind != null ? _wind.ZoneAt(transform.position) : null;
+        if (zone == null) return "";
+
+        string color = zone.ZoneLevel switch
+        {
+            PlaneTurbulenceZoneGroupOne.Level.Light => "#9f9",
+            PlaneTurbulenceZoneGroupOne.Level.Moderate => "#fd6",
+            _ => "#f66",
+        };
+        return $"\n<color={color}>Зона: {zone.Title} — {zone.KindName}, {zone.LevelName}</color>";
+    }
+
+    // Счёт, прочность, сообщения по центру
+    private void UpdateGameUi()
+    {
+        if (_score != null && _scoreText != null)
+            // <b>, <size> — теги форматирования (как в GameHud пушки)
+            _scoreText.text = $"<size=44><b>СЧЁТ: {_score.Score}</b></size>\n" +
+                              $"Точность: {_score.Accuracy}%   (рамок {_score.Hits}, мимо {_score.Misses}, бонусов {_score.BonusFrames})";
+
+        if (_health != null)
+        {
+            float h = _health.Health01;
+            if (_healthFill != null)
+            {
+                _healthFill.fillAmount = h;
+                // Зелёный → жёлтый → красный; после удара полоска мигает белым
+                Color color = h > 0.5f ? Color.Lerp(Color.yellow, Color.green, (h - 0.5f) * 2f) : Color.Lerp(Color.red, Color.yellow, h * 2f);
+                if (Time.time - _health.LastDamageTime < 0.3f) color = Color.white;
+                _healthFill.color = color;
+            }
+            if (_healthText != null)
+                _healthText.text = $"Прочность: {_health.Health:0} / {_health.MaxHealth:0}";
+        }
+
+        if (_messageText == null) return;
+        if (_health != null && _health.Destroyed)
+            _messageText.text = "<color=#f44><b>САМОЛЁТ РАЗБИТ</b></color>\n<size=32>R — начать заново</size>";
+        else if (_score != null && Time.time - _score.LastMessageTime < _messageTime)
+            _messageText.text = _score.LastMessage;
+        else
+            _messageText.text = "";
     }
 
     // Рамки, время и финиш маршрута

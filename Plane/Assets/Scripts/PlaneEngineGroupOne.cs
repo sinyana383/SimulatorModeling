@@ -40,7 +40,7 @@ public class PlaneEngineGroupOne : MonoBehaviour
 
         // Скорость вдоль носа не меньше нуля: при откате назад тяга не должна «вырастать» больше максимальной
         // Скорость берём относительно воздуха (встречный ветер уменьшает тягу так же, как собственная скорость)
-        Vector3 airVelocity = _body.linearVelocity - (_wind != null ? _wind.Velocity : Vector3.zero);
+        Vector3 airVelocity = _body.linearVelocity - (_wind != null ? _wind.WindAt(transform.position) : Vector3.zero);
         float forwardSpeed = Mathf.Max(0f, Vector3.Dot(airVelocity, transform.forward));
         // T = Tmax · газ · (1 − v / v0): чем быстрее летим, тем хуже винт «цепляет» воздух
         Thrust = _maxThrust * _smoothedThrottle * Mathf.Clamp01(1f - forwardSpeed / _zeroThrustSpeed);
