@@ -1,9 +1,9 @@
 using UnityEngine;
 
-// Маршрут: старт с полосы → рамки по порядку → посадка в зоне финиша (вторая полоса).
-// Время идёт с момента, когда самолёт тронулся с места старта, и останавливается, когда он
-// после всех рамок остановился в зоне посадки. Сесть, не пройдя все рамки, — финиш не засчитывается
-// Счёт: каждая рамка по порядку +1, пролёт мимо следующей рамки — промах (точность, как у пушки), посадка — бонус
+// Маршрут: старт с полосы → рамки → посадка в зоне финиша (вторая полоса).
+// Рамки можно проходить в любом порядке и пропускать: каждая пройденная даёт +1 и становится зелёной,
+// жёлтая — ближайшая по маршруту из ещё не пройденных. Финиш — остановка в зоне посадки (+5).
+// Время идёт с момента, когда самолёт тронулся, до финиша
 public class PlaneCourseGroupOne : MonoBehaviour
 {
     private static readonly Color PendingColor = new Color(0.9f, 0.9f, 0.9f);
@@ -12,74 +12,61 @@ public class PlaneCourseGroupOne : MonoBehaviour
 
     [SerializeField] private Rigidbody _vehicle;
     [SerializeField] private PlaneGateGroupOne[] _gates;
-    [Tooltip("Триггер-коробка над полосой посадки.")]
-    [SerializeField] private BoxCollider _landingZone;
-    [SerializeField, Min(0f)] private float _startSpeed = 1f;    // м/с: быстрее — значит, тронулись, время пошло
-    [SerializeField, Min(0f)] private float _stopSpeed = 2f;     // м/с: медленнее в зоне посадки — сели
-
-    [Header("Счёт (как в пушке)")]
-    [Tooltip("Необязательно: без него маршрут работает как раньше.")]
+    [SerializeField] private BoxCollider _landingZone;           // триггер-коробка над полосой посадки
+    [SerializeField] private float _startSpeed = 1f;             // м/с: быстрее — тронулись, время пошло
+    [SerializeField] private float _stopSpeed = 2f;              // м/с: медленнее в зоне посадки — сели
     [SerializeField] private PlaneScoreGroupOne _score;
-    [Tooltip("Необязательно: разбитый самолёт финишировать не может.")]
-    [SerializeField] private PlaneHealthGroupOne _health;
-    [SerializeField, Min(1f)] private float _missRadius = 120f; // м: пролетели плоскость рамки ближе — промах
+    [SerializeField] private PlaneHealthGroupOne _health;        // разбитый самолёт финишировать не может
 
+    private bool[] _passed;
     private bool _running;
-    private PlaneFrameCrossingGroupOne _crossing;
 
     public int Passed { get; private set; }
     public int Total => _gates.Length;
-    public bool AllGatesPassed => Passed >= _gates.Length;
     public bool Landed { get; private set; }
     public float Elapsed { get; private set; }
 
-    // Самолёт сейчас в зоне посадки (по центру масс, без учёта высоты коробки — её задаёт сама коробка)
-    public bool InLandingZone => _landingZone != null && _landingZone.bounds.Contains(_vehicle.position);
-
     private void Awake()
     {
+        _passed = new bool[_gates.Length];
         for (int i = 0; i < _gates.Length; i++) _gates[i].Bind(this, i);
-        if (_landingZone != null) _landingZone.isTrigger = true;
+        _landingZone.isTrigger = true;
         RefreshColors();
     }
 
     private void FixedUpdate()
     {
-        if (Landed || (_health != null && _health.Destroyed)) return;
+        if (Landed || _health.Destroyed) return;
 
         float speed = _vehicle.linearVelocity.magnitude;
         if (!_running && speed > _startSpeed) _running = true;
         if (_running) Elapsed += Time.fixedDeltaTime;
 
-        // Промах: пролетели плоскость СЛЕДУЮЩЕЙ рамки рядом с ней, но не через проём
-        if (_score != null && !AllGatesPassed &&
-            _crossing.Crossed(_gates[Passed].transform, _vehicle.position, _missRadius))
-            _score.RegisterMiss($"рамка {Passed + 1}");
-
-        // Посадка: все рамки пройдены, самолёт в зоне и почти остановился (на земле, в воздухе так медленно не летают)
-        if (AllGatesPassed && InLandingZone && speed < _stopSpeed)
+        // Посадка: самолёт уже летал, стоит в зоне финиша и почти остановился
+        if (_running && _landingZone.bounds.Contains(_vehicle.position) && speed < _stopSpeed)
         {
             Landed = true;
-            _running = false;
-            if (_score != null) _score.RegisterLanding();
+            _score.Add(5, "посадка");
         }
     }
 
-    public void OnGateEntered(PlaneGateGroupOne gate, Rigidbody body)
+    public void OnGateEntered(int index, Rigidbody body)
     {
-        // Только наш самолёт, только следующая по порядку рамка и только в её направлении
-        if (body != _vehicle || Landed || gate.Index != Passed) return;
-        if (Vector3.Dot(body.linearVelocity, gate.transform.forward) <= 0f) return;
+        // Наш самолёт, рамка ещё не пройдена, летим в её сторону (у самолёта несколько коллайдеров —
+        // триггер срабатывает для каждого, но второй раз рамка уже отмечена)
+        if (body != _vehicle || Landed || _passed[index]) return;
+        if (Vector3.Dot(body.linearVelocity, _gates[index].transform.forward) <= 0f) return;
 
+        _passed[index] = true;
         Passed++;
-        _crossing.Reset();
-        if (_score != null) _score.RegisterHit(1, $"рамка {Passed} / {_gates.Length}", false);
+        _score.Add(1, $"рамка {index + 1}");
         RefreshColors();
     }
 
     private void RefreshColors()
     {
+        int next = System.Array.IndexOf(_passed, false);
         for (int i = 0; i < _gates.Length; i++)
-            _gates[i].SetColor(i < Passed ? PassedColor : i == Passed ? NextColor : PendingColor);
+            _gates[i].SetColor(_passed[i] ? PassedColor : i == next ? NextColor : PendingColor);
     }
 }

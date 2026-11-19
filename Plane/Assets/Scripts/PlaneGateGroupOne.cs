@@ -1,21 +1,19 @@
 using UnityEngine;
 
-// Рамка трассы: триггер в проёме. Засчитывается, только если самолёт летит в сторону forward рамки
-// и рамка идёт по порядку (проверяет PlaneCourseGroupOne). Перекладины — твёрдые (BoxCollider): задел рамку —
-// получил удар, и PlaneHealth посчитает урон по скорости удара (сильно задел — взрыв)
+// Рамка трассы: триггер-коробка в проёме. Перекладины — только картинка, без коллайдеров:
+// задеть рамку не страшно. Засчитывает рамку PlaneCourseGroupOne
 [RequireComponent(typeof(BoxCollider))]
 public class PlaneGateGroupOne : MonoBehaviour
 {
     [SerializeField] private Renderer[] _frame;
 
     private PlaneCourseGroupOne _course;
-
-    public int Index { get; private set; }
+    private int _index;
 
     public void Bind(PlaneCourseGroupOne course, int index)
     {
         _course = course;
-        Index = index;
+        _index = index;
         GetComponent<BoxCollider>().isTrigger = true;
     }
 
@@ -24,21 +22,8 @@ public class PlaneGateGroupOne : MonoBehaviour
         foreach (Renderer part in _frame) part.material.color = color;
     }
 
-    // У самолёта несколько коллайдеров (фюзеляж и три колеса) — триггер сработает для каждого,
-    // но курс засчитывает рамку один раз: следующий вызов уже не совпадёт с номером ожидаемой рамки
     private void OnTriggerEnter(Collider other)
     {
-        if (_course == null || other.attachedRigidbody == null) return;
-        _course.OnGateEntered(this, other.attachedRigidbody);
-    }
-
-    // Проём рамки виден в Scene и в режиме редактирования
-    private void OnDrawGizmos()
-    {
-        BoxCollider box = GetComponent<BoxCollider>();
-        Gizmos.color = new Color(1f, 0.8f, 0.1f, 0.5f);
-        Gizmos.matrix = transform.localToWorldMatrix;
-        Gizmos.DrawWireCube(box.center, box.size);
-        Gizmos.DrawLine(box.center, box.center + Vector3.forward * 15f);
+        if (other.attachedRigidbody != null) _course.OnGateEntered(_index, other.attachedRigidbody);
     }
 }
