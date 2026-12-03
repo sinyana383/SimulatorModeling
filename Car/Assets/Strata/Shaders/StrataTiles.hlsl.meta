@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 09d824bec7815c1429c9cbe81e4c2b65
+ShaderIncludeImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 228355
+  packageName: 'Strata Terrain Painter: Build Isometric Tile Worlds, Pixel Perfect'
+  packageVersion: 1.0
+  assetPath: Assets/Strata/Shaders/StrataTiles.hlsl
+  uploadId: 1044722

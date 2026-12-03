@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: b5dfb0b6682a272478e4ea015bc82c96
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 11400000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 228355
+  packageName: 'Strata Terrain Painter: Build Isometric Tile Worlds, Pixel Perfect'
+  packageVersion: 1.0
+  assetPath: Assets/Strata/Tiles/Basic/Strata Materials/Grass.asset
+  uploadId: 1044722

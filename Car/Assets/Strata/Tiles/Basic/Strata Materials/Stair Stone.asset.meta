@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: ca2ec42947da8b5438dbc184958e81f8
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 11400000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 228355
+  packageName: 'Strata Terrain Painter: Build Isometric Tile Worlds, Pixel Perfect'
+  packageVersion: 1.0
+  assetPath: Assets/Strata/Tiles/Basic/Strata Materials/Stair Stone.asset
+  uploadId: 1044722

@@ -1,0 +1,23 @@
+{
+ "name": "KartControls",
+ "maps": [
+  {
+   "name": "Kart", "id": "cf30816d-81c1-49ef-8664-958be8a88897",
+   "actions": [
+    {"name": "Move", "type": "Value", "id": "a0421da1-4a2b-43a6-9e83-c3fa0f8cac9f", "expectedControlType": "Vector2", "processors": "", "interactions": "", "initialStateCheck": true},
+    {"name": "Handbrake", "type": "Button", "id": "8afc0360-922a-4e5f-ad62-95b7594b0a5d", "expectedControlType": "Button", "processors": "", "interactions": "", "initialStateCheck": false}
+   ],
+   "bindings": [
+    {"name": "WASD", "id": "51b3a77e-246f-4bfc-bf87-8012b460465d", "path": "2DVector", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": true, "isPartOfComposite": false},
+    {"name": "up", "id": "f66dce63-3e04-4ac8-9058-7e2b19844b49", "path": "<Keyboard>/w", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": true},
+    {"name": "down", "id": "f6b23c5b-e41f-4625-a1a5-479a2ffdc698", "path": "<Keyboard>/s", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": true},
+    {"name": "left", "id": "6124a050-e452-48a6-a1b5-be4a6a7d28d8", "path": "<Keyboard>/a", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": true},
+    {"name": "right", "id": "dd34810b-4298-484f-ba27-c776054fa7b5", "path": "<Keyboard>/d", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": true},
+    {"name": "", "id": "9c21fe9b-890a-473d-a105-c064578bde81", "path": "<Gamepad>/leftStick", "interactions": "", "processors": "", "groups": "", "action": "Move", "isComposite": false, "isPartOfComposite": false},
+    {"name": "", "id": "35fae113-b3d7-4dda-8f57-3fc90c94e037", "path": "<Keyboard>/space", "interactions": "", "processors": "", "groups": "", "action": "Handbrake", "isComposite": false, "isPartOfComposite": false},
+    {"name": "", "id": "1f8c0f89-baf0-46fc-82ae-e521d7581021", "path": "<Gamepad>/buttonSouth", "interactions": "", "processors": "", "groups": "", "action": "Handbrake", "isComposite": false, "isPartOfComposite": false}
+   ]
+  }
+ ],
+ "controlSchemes": []
+}
