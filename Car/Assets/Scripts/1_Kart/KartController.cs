@@ -138,6 +138,7 @@ namespace SimulationCourse
         {
             _moveActionRef.action.Disable();
             _handbrakeActionRef.action.Disable();
+            _handbrake = false;
         }
 
         private void Update()
@@ -182,9 +183,7 @@ namespace SimulationCourse
             Vector2 move = _moveActionRef.action.ReadValue<Vector2>();
             _steerInput = Mathf.Clamp(move.x, -1f, 1f);
             _throttleInput = Mathf.Clamp(move.y, -1f, 1f);
-            // Ручник — переключатель: Пробел включает, ещё раз Пробел — выключает
-            // (в методичке «пока зажато» — здесь по просьбе нажатие переключает состояние)
-            if (_handbrakeActionRef.action.WasPressedThisFrame()) _handbrake = !_handbrake;
+            _handbrake = _handbrakeActionRef.action.IsPressed();
         }
 
         private void RotateFrontWheels()
