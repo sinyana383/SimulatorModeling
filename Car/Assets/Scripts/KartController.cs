@@ -67,11 +67,17 @@ namespace SimulationCourse
         [Header("Handbrake")]
         [SerializeField] private float _handbrakeRollingResistance = 40f;
 
+        [Header("Ground contact")]
+        [Tooltip("Шина даёт силу, только если колесо касается опоры: луч вниз от точки колеса. " +
+                 "Без этого картинг, съехав с эстакады, продолжал бы рулить и разгоняться в воздухе.")]
+        [SerializeField] private float _groundCheckDistance = 0.25f;
+
         private Rigidbody _rb;
         private Quaternion _frontLeftInitialLocalRot;
         private Quaternion _frontRightInitialLocalRot;
         private readonly float[] _normalForce = new float[4];
         private readonly WheelState[] _wheels = new WheelState[4];
+        private readonly RaycastHit[] _groundHits = new RaycastHit[8];
 
         private float _throttleInput;   // -1..1
         private float _steerInput;      // -1..1
@@ -82,6 +88,7 @@ namespace SimulationCourse
         public float EngineTorque { get; private set; }
         public bool HandbrakeActive => _handbrake;
         public KartEngine Engine => _engine;
+        public int GroundedWheels { get; private set; }
 
         // Параметры, которые можно менять во время игры (меню настроек).
         public float FrictionCoefficient { get => _frictionCoefficient; set => _frictionCoefficient = Mathf.Max(0f, value); }
@@ -141,6 +148,7 @@ namespace SimulationCourse
 
         private void FixedUpdate()
         {
+            GroundedWheels = 0;
             ForwardSpeed = Vector3.Dot(_rb.linearVelocity, transform.forward);
             EngineTorque = _engine.Simulate(Mathf.Max(0f, _throttleInput), ForwardSpeed, _gearRatio, _wheelRadius, Time.fixedDeltaTime);
 
@@ -184,6 +192,17 @@ namespace SimulationCourse
             _frontRightWheel.localRotation = _frontRightInitialLocalRot * steer;
         }
 
+        private bool IsGrounded(Transform wheel)
+        {
+            const float lift = 0.4f;   // луч стартует чуть выше точки колеса, внутри корпуса
+            Vector3 origin = wheel.position + transform.up * lift;
+            int count = Physics.RaycastNonAlloc(origin, -transform.up, _groundHits, lift + _groundCheckDistance,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+                if (_groundHits[i].rigidbody != _rb) return true;   // свой коллайдер не считается
+            return false;
+        }
+
         private void ApplyWheelForces(int index, Transform wheel, float driveTorque, float brake,
             float lateralStiffness, float rollingResistance)
         {
@@ -192,6 +211,14 @@ namespace SimulationCourse
 
             float vLong = Vector3.Dot(velocity, wheel.forward);
             float vLat = Vector3.Dot(velocity, wheel.right);
+
+            // Колесо в воздухе — шина ничего не передаёт (на ровной земле колесо касается всегда)
+            if (!IsGrounded(wheel))
+            {
+                _wheels[index] = new WheelState { VLong = vLong, VLat = vLat, Fx = 0f, Fy = 0f };
+                return;
+            }
+            GroundedWheels++;
 
             float fx = driveTorque / _wheelRadius;                       // тяга двигателя
             fx += -rollingResistance * vLong;                            // сопротивление качению

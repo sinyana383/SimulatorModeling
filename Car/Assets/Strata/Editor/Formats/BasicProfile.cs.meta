@@ -1,0 +1,9 @@
+fileFormatVersion: 2
+guid: f608d7704b7a0064880323918f9716d6
+AssetOrigin:
+  serializedVersion: 1
+  productId: 228355
+  packageName: 'Strata Terrain Painter: Build Isometric Tile Worlds, Pixel Perfect'
+  packageVersion: 1.0
+  assetPath: Assets/Strata/Editor/Formats/BasicProfile.cs
+  uploadId: 1044722
