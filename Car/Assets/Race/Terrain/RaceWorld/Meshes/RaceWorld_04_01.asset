@@ -1,12 +1,12 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!43 &-6842622806148328189
+--- !u!43 &-606236099917711340
 Mesh:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: RaceWorld_04_01_Stairs
+  m_Name: RaceWorld_04_01_Walls
   serializedVersion: 12
   m_SubMeshes:
   - serializedVersion: 2
@@ -598,13 +598,13 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 0
         m_IndexCount: 0
---- !u!43 &577715571749642950
+--- !u!43 &1736424440139412050
 Mesh:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: RaceWorld_04_01_Walls
+  m_Name: RaceWorld_04_01_Stairs
   serializedVersion: 12
   m_SubMeshes:
   - serializedVersion: 2

@@ -8,14 +8,14 @@ namespace SimulationCourse
         private static GUIStyle _style;
 
         /// <summary>То же, но панель прижата к нижнему краю экрана.</summary>
-        public static void DrawBottom(string text, float x, float width, float margin = 10f)
+        public static Rect DrawBottom(string text, float x, float width, float margin = 10f)
         {
             EnsureStyle();
             float height = _style.CalcHeight(new GUIContent(text), width);
-            Draw(text, x, Screen.height - height - margin, width);
+            return Draw(text, x, Screen.height - height - margin, width);
         }
 
-        public static void Draw(string text, float x = 10f, float y = 10f, float width = 560f)
+        public static Rect Draw(string text, float x = 10f, float y = 10f, float width = 560f)
         {
             EnsureStyle();
             var content = new GUIContent(text);
@@ -28,6 +28,7 @@ namespace SimulationCourse
             GUI.color = old;
 
             GUI.Label(rect, content, _style);
+            return rect;
         }
 
         private static void EnsureStyle()

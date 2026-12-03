@@ -27,9 +27,9 @@ namespace SimulationCourse
 
             HudDrawer.Draw(
                 $"Скорость: {speed:0.0} м/с ({speed * 3.6f:0} км/ч)\n" +
-                $"RPM: {engine.CurrentRpm:0} / {engine.MaxRpm:0}   Момент: {_kart.EngineTorque:0} Н·м{redZone}\n" +
+                $"Обороты: {engine.CurrentRpm:0} / {engine.MaxRpm:0} об/мин   Момент: {_kart.EngineTorque:0} Н·м{redZone}\n" +
                 $"Fx задней оси: {rearFx:0} Н   Fy передней оси: {frontFy:0} Н\n" +
-                $"v_lat колёс (FL FR RL RR): {w[0].VLat:0.0}  {w[1].VLat:0.0}  {w[2].VLat:0.0}  {w[3].VLat:0.0} м/с\n" +
+                $"v_lat колёс (ПЛ ПП ЗЛ ЗП): {w[0].VLat:0.0}  {w[1].VLat:0.0}  {w[2].VLat:0.0}  {w[3].VLat:0.0} м/с\n" +
                 $"Ручник: {(_kart.HandbrakeActive ? "<b>ВКЛ</b>" : "выкл")}" + course);
         }
     }

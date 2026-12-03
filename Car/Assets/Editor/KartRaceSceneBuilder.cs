@@ -155,11 +155,11 @@ public static class KartRaceSceneBuilder
             gates.Add(Gate(gatesRoot, $"Gate_Easy{i + 1}", EasyRoad, at[i], 3 + i, RaceRoute.Easy, 1, false, "+1", gateMat, font));
             gates.Add(Gate(gatesRoot, $"Gate_Hard{i + 1}", HardRoad, at[i] + 0.02f, 3 + i, RaceRoute.Hard, 3, false, "+3", gateMat, font));
         }
-        gates.Add(Gate(gatesRoot, "Gate_Finish", FinishRoad, 0.88f, 6, RaceRoute.Shared, 1, true, "FINISH", gateMat, font));
+        gates.Add(Gate(gatesRoot, "Gate_Finish", FinishRoad, 0.88f, 6, RaceRoute.Shared, 1, true, "ФИНИШ", gateMat, font));
 
         // Указатели на развилке
-        Sign(track, "EASY  +1", V(8, 10, -8), new Color(0.4f, 0.95f, 0.45f), font);
-        Sign(track, "HARD  +3", V(-8, 10, -8), new Color(1f, 0.4f, 0.35f), font);
+        Sign(track, "ПРОСТОЙ\n+1 за рамку", V(11, 9.5f, -6), new Color(0.4f, 0.95f, 0.45f), font);
+        Sign(track, "СЛОЖНЫЙ\n+3 за рамку", V(-11, 9.5f, -6), new Color(1f, 0.4f, 0.35f), font);
 
         // 7. Окружение Strata
         if (withTerrain)
@@ -203,6 +203,9 @@ public static class KartRaceSceneBuilder
         Set(hud, "_crash", crash);
         Set(game.AddComponent<KartTelemetry>(), "_kart", controller);
         Set(game.AddComponent<KartSettingsMenu>(), "_kart", controller);
+        var controls = new SerializedObject(game.AddComponent<ControlsPanel>());
+        controls.FindProperty("_extra").stringValue = "R — начать заново\nP — пиксельный режим (вкл / выкл)";
+        controls.ApplyModifiedPropertiesWithoutUndo();
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
@@ -442,7 +445,7 @@ public static class KartRaceSceneBuilder
         var holder = new GameObject("Sign " + text).transform;
         holder.SetParent(parent, false);
         holder.position = position;
-        Text3D(holder, text, Vector3.zero, color, font, 0.35f);
+        Text3D(holder, text, Vector3.zero, color, font, 0.22f);
     }
 
     private static void Text3D(Transform parent, string text, Vector3 localPos, Color color, Font font, float size)

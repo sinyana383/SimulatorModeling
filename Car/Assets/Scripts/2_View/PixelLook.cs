@@ -4,14 +4,16 @@ using UnityEngine.InputSystem;
 namespace SimulationCourse
 {
     /// <summary>
-    /// Пиксельный стиль под окружение Strata: камера рисует в маленькую текстуру (экран / pixelSize),
-    /// текстура растягивается на весь экран без сглаживания (FilterMode.Point). Интерфейс OnGUI остаётся чётким.
-    /// Клавиша P — включить/выключить.
+    /// Пиксельный режим (включён с самого старта, клавиша P — выключить/включить): камера рисует в маленькую текстуру
+    /// фиксированной высоты (360 строк), текстура растягивается на весь экран без сглаживания (FilterMode.Point).
+    /// Высота фиксирована, поэтому на любом мониторе и при любом масштабе Windows картинка одинаковая.
+    /// Интерфейс OnGUI остаётся чётким.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public sealed class PixelLook : MonoBehaviour
     {
-        [SerializeField, Range(1, 8)] private int _pixelSize = 3;
+        [Tooltip("Сколько строк по вертикали в пиксельном режиме. Ширина — по пропорциям экрана.")]
+        [SerializeField, Range(120, 720)] private int _targetHeight = 360;
         [SerializeField] private bool _on = true;
 
         private Camera _camera;
@@ -40,7 +42,8 @@ namespace SimulationCourse
                 return;
             }
 
-            int w = Mathf.Max(64, Screen.width / _pixelSize), h = Mathf.Max(64, Screen.height / _pixelSize);
+            int h = Mathf.Min(_targetHeight, Screen.height);
+            int w = Mathf.Max(64, Mathf.RoundToInt(h * (float)Screen.width / Mathf.Max(1, Screen.height)));
             if (_target == null || _target.width != w || _target.height != h)
             {
                 Release();

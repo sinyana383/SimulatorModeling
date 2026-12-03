@@ -44,8 +44,7 @@ namespace SimulationCourse
             float width = Mathf.Min(470f, Screen.width - 20f);
             HudDrawer.DrawBottom(
                 $"<size=22><b>Очки: {_score.Score}</b></size>   Рамки: {_course.Passed}/{total}   Маршрут: {RouteName(_course.Route)}\n" +
-                $"Время: {_course.Elapsed:0.0} с   Касаний: {_course.Touches}   Прочность: <color={hpColor}>{hp:0}%</color>\n" +
-                "<size=13>R — заново   Tab — настройки   P — пиксели</size>",
+                $"Время: {_course.Elapsed:0.0} с   Касаний: {_course.Touches}   Прочность: <color={hpColor}>{hp:0}%</color>",
                 (Screen.width - width) * 0.5f, width);
 
             float cy = Screen.height * 0.3f;
